@@ -898,6 +898,11 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .lbwrap{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:var(--r-lg);background:var(--mod);box-shadow:inset 0 .5px 0 rgba(255,255,255,.10),0 0 0 .5px var(--mod-bd);margin-bottom:14px}
 .lbwrap table.lb{margin:0;background:transparent;box-shadow:none;border-radius:0}
 .lbwrap thead th{position:sticky;top:0;z-index:1;background:#141a26}
+
+/* Plays → Top scorers: 15 rows visible, the rest scroll inside the pill */
+.tops{max-height:none!important;overflow:visible!important}
+.tops-list{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tops-list::-webkit-scrollbar{display:none}
 </style>
 </head>
 <body>
@@ -933,7 +938,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-222211'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-222255'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1295,14 +1300,17 @@ function topScorers(){
   const todayTeams=new Set(); S.games.forEach(g=>{ if(new Date(g.date).toDateString()===today&&g.state!=='pre'){ todayTeams.add(g.home.abbr); todayTeams.add(g.away.abbr); } });
   const useToday=todayTeams.size>0;
   const K=S.topKey; const rows=sl.stats.filter(r=>r.player&&r.team&&(!useToday||todayTeams.has(TEAMMAP[r.team]||r.team))&&posMatch(S.topPos,r.player.position)&&(r.stats?.[K]||0)>0)
-    .sort((a,b)=>(b.stats[K]||0)-(a.stats[K]||0)).slice(0,30);
+    .sort((a,b)=>(b.stats[K]||0)-(a.stats[K]||0)).slice(0,50);
   const prev=S.prevRanks?.[S.topPos]||{}; const cur={}; rows.forEach((r,i)=>cur[r.player_id]=i); S.prevRanks=S.prevRanks||{}; S.prevRanks[S.topPos]=cur;
   const mv=(id,i)=>{ const p=prev[id]; if(p==null) return '<i class="new">new</i>'; if(p>i) return `<i class="up">▲${p-i}</i>`; if(p<i) return `<i class="dn">▼${i-p}</i>`; return ''; };
   const pos=['ALL','FLEX','QB','RB','WR','TE','K','DEF'].map(p=>`<button data-tp="${p}" class="${S.topPos===p?'on':''}">${p}</button>`).join('');
   return `<div class="tops-hd"><b>Top scorers ${useToday?'today':'this week'}</b><span class="grp sk"><button data-tk="pts_half_ppr" class="${S.topKey==='pts_half_ppr'?'on':''}">½ PPR</button><button data-tk="pts_ppr" class="${S.topKey==='pts_ppr'?'on':''}">PPR</button></span></div><div class="uctl" style="margin-bottom:8px"><div class="grp">${pos}</div></div>
-  <div class="tops-list">${rows.length?rows.map((r,i)=>{const gs=gameStatusFor(r.team), p=r.player, k=ownKind(r.player_id);return `<div class="tsr" data-prof="${r.player_id}"><span class="rk">${i+1}</span><img class="${oImg(k)}" src="${thumb(r.player_id,p.position)}" alt="" ${IMGERR}><div class="nm"><b class="${oNm(k)}">${esc(pname(r.player_id))}</b><small>${p.position} · ${r.team}${r.opponent?' vs '+r.opponent:''} · <span class="${gs.live?'lv':''}">${esc(gs.txt)}</span></small><small class="ln">${esc(statLine(p.position,r.stats))}</small></div><span class="pt num">${(r.stats[K]||0).toFixed(1)}${mv(r.player_id,i)}</span></div>`}).join(''):'<div class="empty">No points yet.</div>'}</div>`;
+  <div class="tops-list" style="${S.topsMaxH?'max-height:'+S.topsMaxH:''}">${rows.length?rows.map((r,i)=>{const gs=gameStatusFor(r.team), p=r.player, k=ownKind(r.player_id);return `<div class="tsr" data-prof="${r.player_id}"><span class="rk">${i+1}</span><img class="${oImg(k)}" src="${thumb(r.player_id,p.position)}" alt="" ${IMGERR}><div class="nm"><b class="${oNm(k)}">${esc(pname(r.player_id))}</b><small>${p.position} · ${r.team}${r.opponent?' vs '+r.opponent:''} · <span class="${gs.live?'lv':''}">${esc(gs.txt)}</span></small><small class="ln">${esc(statLine(p.position,r.stats))}</small></div><span class="pt num">${(r.stats[K]||0).toFixed(1)}${mv(r.player_id,i)}</span></div>`}).join(''):'<div class="empty">No points yet.</div>'}</div>`;
 }
-function wireTops(){ document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{ S.pmode=b.dataset.pm; localStorage.setItem('pmode',S.pmode); renderPlays(); }); document.querySelectorAll('[data-pmine]').forEach(b=>b.onclick=()=>{ S.pmine=!S.pmine; renderPlays(); }); document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{ S.mseg=b.dataset.ms; renderPlays(); }); document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{ S.topPos=b.dataset.tp; renderPlays(); }); document.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{ S.topKey=b.dataset.tk; localStorage.setItem('topKey',S.topKey); S.prevRanks={}; renderPlays(); }); }
+function sizeTops(){ // Plays → Top scorers: show 15 rows, scroll the rest inside the pill (skip while the panel is hidden)
+  const w=document.querySelector('.tops-list'); if(!w||!w.offsetParent) return; const rows=w.querySelectorAll('.tsr');
+  if(rows.length<=15){ S.topsMaxH=''; w.style.maxHeight=''; return; } const h=rows[15].offsetTop-rows[0].offsetTop; if(h<=0) return; S.topsMaxH=h+'px'; w.style.maxHeight=S.topsMaxH; }
+function wireTops(){ requestAnimationFrame(sizeTops); document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{ S.pmode=b.dataset.pm; localStorage.setItem('pmode',S.pmode); renderPlays(); }); document.querySelectorAll('[data-pmine]').forEach(b=>b.onclick=()=>{ S.pmine=!S.pmine; renderPlays(); }); document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{ S.mseg=b.dataset.ms; renderPlays(); }); document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{ S.topPos=b.dataset.tp; renderPlays(); }); document.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{ S.topKey=b.dataset.tk; localStorage.setItem('topKey',S.topKey); S.prevRanks={}; renderPlays(); }); }
 function shortPlay(text,tags){
   let t=String(text||'').trim();
   t=t.replace(/^\s*\((?:[^()]*)\)\s*/,'');                       // formation prefix: (Shotgun), (No Huddle, Shotgun)
