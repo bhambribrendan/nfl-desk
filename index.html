@@ -675,7 +675,7 @@ body.menu-open .mp{opacity:0;transform:scale(.9)}
 .gx .mine{padding:0;justify-content:center}
 
 /* my-matchup strip on Games */
-.strip{margin-bottom:4px}
+.strip{margin:0 auto 4px;max-width:760px}
 .ms .row.me .tn{color:#fff}
 
 /* injury news (Fantasy) */
@@ -769,6 +769,31 @@ body.sheet-open .wrap,body.sheet-open .top{transform:scale(calc(.93 + .07*var(--
 .gd .pl.big{background:rgba(255,255,255,.05)}
 .gd .pl.score{background:var(--red-soft)}
 @media (min-width:701px){ .dr{top:24px} .gp{border-radius:var(--r-sheet)} }
+
+/* ---------- step 4: ownership colors tuned for dark, module polish ---------- */
+:root{--mine:#4CDE7A;--mine-soft:rgba(76,222,122,.18);--opp:#FF8A7A;--opp-soft:rgba(255,120,104,.2)}
+.chip{background:rgba(255,255,255,.1);color:#fff}
+.chip.me{background:var(--mine-soft);color:var(--mine)}
+.chip.opp{background:var(--opp-soft);color:var(--opp)}
+img.o-me{box-shadow:0 0 0 2px var(--mine)}img.o-opp{box-shadow:0 0 0 2px var(--opp)}
+.n-me,.n-me b{color:var(--mine)!important}.n-opp,.n-opp b{color:var(--opp)!important}
+.bp{padding:14px 16px 14px 18px}
+.bp .gm{color:var(--ink2)}
+.bp .tx{color:#fff}
+.tops{background:var(--mod)}
+.tsr{border-bottom-color:var(--line2)}
+.h2h .hhd{background:linear-gradient(180deg,rgba(255,255,255,.04),transparent)}
+.hrow{border-top-color:var(--line2)}
+.hrow .slot{background:rgba(255,255,255,.03)}
+.hrow .win{background:rgba(76,222,122,.10)}
+.wpb i{background:var(--mine)}
+.ht.me .big{color:var(--mine)}
+.am .me b{color:var(--mine)}
+.setting{padding:12px 16px}
+.phd{background:radial-gradient(120% 120% at 0% 0%,color-mix(in srgb,var(--tc,#3a3f55) 70%,transparent) 0%,transparent 70%),var(--mod)}
+.mbox{background:#0b0f1c;box-shadow:inset 0 .5px 0 rgba(255,255,255,.15)}
+.mhd{border-bottom-color:var(--line2)}
+table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(255,255,255,.04)}
 </style>
 </head>
 <body>
@@ -1198,7 +1223,7 @@ function renderAllPlaysInto(head,topsY){
   const list=allPlaysList().filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
   let h=head+`<div class="filt"><button data-ag="ALL" class="${S.ap.game==='ALL'?'on':''}">All games</button>${live.map(g=>`<button data-ag="${g.id}" class="${S.ap.game===g.id?'on':''}">${g.away.abbr} @ ${g.home.abbr}${g.state==='in'?' <i class="dot-live"></i>':''}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Every play, newest first. Click a row to open the game.</span></div>`;
   const rows=list.slice(0,S.ap.limit);
-  h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${p.g.away.logo}" alt="" ${IMGERR}><img src="${p.g.home.logo}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
+  h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${IMGERR}><img src="${logoD(p.g.home)}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
   if(list.length>S.ap.limit) h+=`<div style="text-align:center;padding:14px"><button class="tbtn" id="apmore">Show ${Math.min(60,list.length-S.ap.limit)} more</button></div>`;
   h=h.replace('<div class="feed apf">','<div class="mseg"><button data-ms="feed" class="'+(S.mseg!=='tops'?'on':'')+'">Feed</button><button data-ms="tops" class="'+(S.mseg==='tops'?'on':'')+'">Top scorers</button></div><div class="bp2 '+(S.mseg==='tops'?'show-tops':'')+'"><div class="feed apf">')+`<aside class="tops">${topScorers()}</aside></div>`;
   put($('#v-plays'),h); wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
@@ -1211,7 +1236,7 @@ function idsByName(name){ const k=normName(name); const sl=S.sleeper; const out=
 function yardsToGoal(d){ const p=d.plays?.at(-1); return p?.end?.yardsToEndzone??100; }
 function bigPlay(p){
   const main=p.tags[0]; const who=playChips(p);
-  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${p.g.away.logo}" alt="" ${IMGERR}><img src="${p.g.home.logo}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}${p.tags.includes('BIG')||(p.tags.includes('TD')&&p.yd>=20)?`<span class="yd">${p.yd} yds</span>`:''}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
+  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${IMGERR}><img src="${logoD(p.g.home)}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}${p.tags.includes('BIG')||(p.tags.includes('TD')&&p.yd>=20)?`<span class="yd">${p.yd} yds</span>`:''}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
 }
 /* ---------------- per-play fantasy points ---------------- */
 function teamIdx(abbr){ // ESPN team abbr -> {'j.warren':[sleeperIds]}
@@ -1279,6 +1304,7 @@ function renderFantasy(){
   const sl=S.sleeper; let h='';
   h+=`<div class="setting"><span>Sleeper username</span><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="tbtn" style="background:var(--btn);color:var(--btnfg);border-color:var(--btn)" id="slpgo">Load</button><span class="note" style="margin:0">Leagues, rosters and matchups come from Sleeper. Points use each league's own scoring. ESPN leagues need a login, so they aren't pulled in; the leaderboard below is standard PPR.</span></div>`;
   if(!sl.user){ h+='<div class="empty">Enter a Sleeper username to load leagues.</div>'; put($('#v-fantasy'),h); wireFantasy(); return; }
+  const setting=h; h='';
   h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)} <span style="opacity:.6;font-weight:500">${{pts_ppr:'PPR',pts_half_ppr:'½ PPR',pts_std:'Std'}[scoreKey(l)]}</span></button>`).join('')}</div>`;
   const d=sl.data[sl.league];
   if(d){
@@ -1301,6 +1327,7 @@ function renderFantasy(){
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   rows.sort((a,b)=>(b[S.lbSort]??-1)-(a[S.lbSort]??-1));
   h+=`<div style="overflow:auto"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?' ▾':''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
+  h+=`<div class="sect">Sleeper account</div>`+setting;
   put($('#v-fantasy'),h); wireFantasy();
 }
 function injuryNews(){
@@ -1386,7 +1413,7 @@ function renderProfile(){
   const snap=st=>st&&st.off_snp!=null&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100)+'%':'–';
   const groups=[]; cols.forEach(c=>{ if(c[0]) groups.push({name:c[0],n:1}); else groups[groups.length-1].n++; });
   let h=`<div class="mhd"><span>${esc(p.first_name)} ${esc(p.last_name)} · ${pos} · ${team}</span><button class="x" id="mx" aria-label="Close">×</button></div><div class="mscroll prof">
-  <div class="phd"><img class="big${oImg(ownKind(id))}" src="https://sleepercdn.com/content/nfl/players/${id}.jpg" alt="" onerror="this.src='${thumb(id,pos)}'"><img class="tlg" src="${teamLogo(team)}" alt="" ${IMGERR}>
+  <div class="phd" style="--tc:${(x=>x?tc(x.t):'#3a3f55')(teamOf(TEAMMAP[team]||team))}"><img class="big${oImg(ownKind(id))}" src="https://sleepercdn.com/content/nfl/players/${id}.jpg" alt="" onerror="this.src='${thumb(id,pos)}'"><img class="tlg" src="${teamLogo(team)}" alt="" ${IMGERR}>
     <div class="pinfo"><div class="pname${oNm(ownKind(id))}">${esc(p.first_name)} ${esc(p.last_name)} ${inj}</div><div class="psub">${pos} · ${team}${p.number?' · #'+p.number:''}${p.depth_chart_order?' · depth '+p.depth_chart_order:''}${gsNow?' · <span class="'+(gsNow.live?'lv':'')+'">'+esc(gsNow.txt)+'</span>':''}</div>
       <div class="pmeta"><div><b>${p.age??'—'}</b><small>Age</small></div><div><b>${hgt}</b><small>Height</small></div><div><b>${p.weight||'—'}</b><small>lbs</small></div><div><b>${p.years_exp??'—'}</b><small>Exp</small></div><div><b>${esc(p.college||'—')}</b><small>College</small></div></div>
       <div class="prank"><div><b>${ss.pos_rank_ppr?'#'+ss.pos_rank_ppr:'—'}</b><small>${pos} rank · PPR</small></div><div><b>${ss.rank_ppr?'#'+ss.rank_ppr:'—'}</b><small>overall</small></div><div><b>${(ss.pts_ppr||0).toFixed(1)}</b><small>PPR pts</small></div><div><b>${ss.gp?((ss.pts_ppr||0)/ss.gp).toFixed(1):'—'}</b><small>per game</small></div><div class="bd">${badges}</div></div>
