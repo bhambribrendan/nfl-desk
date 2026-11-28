@@ -598,11 +598,13 @@ body.scrolled .top{background:color-mix(in srgb,var(--c2) 55%,transparent);-webk
 body.menu-open .mp{opacity:0;transform:scale(.9)}
 .scrim{position:fixed;inset:0;z-index:40;display:none;background:rgba(0,0,0,.18)}
 .scrim.on{display:block}
-.mn{position:fixed;z-index:41;top:calc(8px + env(safe-area-inset-top));right:max(var(--gutter),calc((100vw - 1200px)/2 + var(--gutter)));width:268px;max-height:calc(100dvh - 24px);overflow:auto;padding:8px;border-radius:28px;
+.mn{position:fixed;z-index:41;top:calc(8px + env(safe-area-inset-top));right:max(var(--gutter),calc((100vw - 1200px)/2 + var(--gutter)));width:268px;max-height:calc(100dvh - 24px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0;border-radius:28px;
   background:rgba(40,44,62,.62);-webkit-backdrop-filter:blur(36px) saturate(190%);backdrop-filter:blur(36px) saturate(190%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.28),0 0 0 .5px rgba(255,255,255,.1),0 24px 60px rgba(0,0,0,.5);
   transform-origin:calc(100% - 50px) 20px;transform:scale(.22);opacity:0;pointer-events:none;transition:transform .55s var(--spring),opacity .18s ease}
 .mn.on{transform:none;opacity:1;pointer-events:auto}
-.mn>*{transition:opacity .25s ease .08s;opacity:0}.mn.on>*{opacity:1}
+.mn::-webkit-scrollbar{display:none}
+.mni{padding:8px;min-height:calc(100% + 1px);box-sizing:border-box}
+.mni>*{transition:opacity .25s ease .08s;opacity:0}.mn.on .mni>*{opacity:1}
 .mn .tabs{display:flex;flex-direction:column;gap:2px;background:none;padding:0;border-radius:0;position:static;width:100%;box-sizing:border-box}
 .mn .tabs button,.mn .mlg button{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:48px;height:auto;padding:6px 14px;border:0;border-radius:18px;background:none;box-shadow:none;color:#fff;font-size:17px;font-weight:500;text-align:left}
 .mn .tabs button.on,.mn .mlg button.on{background:rgba(255,255,255,.13);font-weight:600}
@@ -803,7 +805,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
   <button class="mp" id="mp" aria-haspopup="menu" aria-expanded="false" aria-controls="mn"><span class="ic" id="mpic"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><ellipse cx="12" cy="12" rx="10.5" ry="6.6" fill="currentColor"/><path d="M6 12h12" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/><path d="M9 10.4v3.2M11 10.4v3.2M13 10.4v3.2M15 10.4v3.2" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/></g></svg></span><span id="mpl">Games</span><i class="mpd" aria-hidden="true"></i></button>
 </header>
 <div class="scrim" id="scrim"></div>
-<nav class="mn" id="mn" aria-label="Sections">
+<nav class="mn" id="mn" aria-label="Sections"><div class="mni">
   <div class="tabs" role="tablist">
     <button data-v="games" class="on" role="tab"><span class="ic"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><ellipse cx="12" cy="12" rx="10.5" ry="6.6" fill="currentColor"/><path d="M6 12h12" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/><path d="M9 10.4v3.2M11 10.4v3.2M13 10.4v3.2M15 10.4v3.2" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/></g></svg></span><span class="lb">Games</span></button>
     <button data-v="plays" role="tab"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg></span><span class="lb">Plays</span><span class="cnt" id="cnt-plays"></span></button>
@@ -811,7 +813,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
   </div>
   <div class="mlg" id="mlg"></div>
   <div class="mft"><span class="upd"><i class="dot" id="dot"></i><span id="upd">Loading…</span></span><label class="chk" title="Games every 6s, fantasy every 30s"><input type="checkbox" id="auto" checked> Auto</label><button class="mrf" id="refresh" aria-label="Refresh now"><svg class="ric" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
-</nav>
+</div></nav>
 
 <main class="wrap">
   <section class="view on" id="v-games"><div class="empty">Loading today's games…</div></section>
@@ -1585,10 +1587,12 @@ const VT={games:'Games',plays:'Plays',fantasy:'Fantasy',updates:'Updates'};
 function syncTabs(){ document.querySelectorAll('.tabs button').forEach(x=>{ const on=x.dataset.v===S.view; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view));
   $('#mpl').textContent=VT[S.view]||'Games'; const ic=document.querySelector(`.tabs button[data-v=${S.view}] .ic`); if(ic) $('#mpic').innerHTML=ic.innerHTML; setCtx(); }
 function setCtx(c){ document.body.dataset.ctx=c||S.view; }
-function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); }
+function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); if(on){ mn.style.height=''; const top=mn.getBoundingClientRect().top; mn.style.height=Math.min(mn.querySelector('.mni').scrollHeight,window.innerHeight-Math.max(top,0)-16)+'px'; } mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); }
 function renderMenuLeagues(){ const sl=S.sleeper; const el=$('#mlg'); if(!el) return;
   put(el,(sl.leagues||[]).length?`<div class="msep"></div>${sl.leagues.map(l=>`<button data-lg="${l.league_id}" class="${S.view==='fantasy'&&l.league_id===sl.league?'on':''}"><span class="ic">${l.avatar?`<img src="https://sleepercdn.com/avatars/thumbs/${l.avatar}" alt="" ${IMGERR}>`:''}</span><span class="lb">${esc(l.name)}<small>${{pts_ppr:'PPR',pts_half_ppr:'½ PPR',pts_std:'Standard'}[scoreKey(l)]}</small></span></button>`).join('')}`:''); }
 $('#mp').onclick=()=>menu(); $('#scrim').onclick=()=>menu(false);
+const menuBlock=e=>{ if(document.body.classList.contains('menu-open')&&!e.target.closest('.mn')) e.preventDefault(); };
+document.addEventListener('touchmove',menuBlock,{passive:false}); document.addEventListener('wheel',menuBlock,{passive:false});
 window.addEventListener('scroll',()=>document.body.classList.toggle('scrolled',window.scrollY>6),{passive:true});
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ menu(false); S.view=b.dataset.v; window.scrollTo(0,0); syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); render(); });
 document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]'); if(pf&&pf.dataset.prof){ e.stopPropagation(); openProfile(pf.dataset.prof); return; }
