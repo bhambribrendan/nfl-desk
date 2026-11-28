@@ -871,19 +871,19 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .gl .gr{border-top:0;margin-bottom:10px;padding:14px 8px;border-radius:var(--r-lg)}
 .gl .gr:active{background:rgba(30,35,55,.6)}
 
-/* play-type colors (Nov 28 2026): scores (TD, FG, safety) green, turnovers red, red zone orange, 20+ blue, injury white */
+/* play-type colors (Nov 28 2026): scores (TD, FG, safety) green, turnovers and red zone red, 20+ blue, injury white */
 .tag.TD,.tag.SAFETY,.tag.FG{background:var(--green-soft);color:var(--green-tx)}
 .tag.TO{background:var(--red-soft);color:var(--red-tx)}
-.tag.RZ{background:var(--orange-soft);color:var(--orange-tx)}
+.tag.RZ{background:var(--red-soft);color:var(--red-tx)}
 .bp.TD::before,.bp.SAFETY::before,.bp.FG::before{background:var(--green)}
 .bp.TO::before{background:var(--red)}
-.bp.RZ::before{background:var(--orange)}
+.bp.RZ::before{background:var(--red)}
 .sp .k.td{color:var(--green-tx)}
 .dv .res.TD,.dv .res.FG{background:var(--green-soft);color:var(--green-tx)}
 .dv .res.INT,.dv .res.FUMBLE,.dv .res.DOWNS,.dv .res.SF{background:var(--red-soft);color:var(--red-tx)}
 .gd .pl.score{background:var(--green-soft)}
-.rzc{border-left-color:var(--orange)}
-.gr.rz .gc small{color:var(--orange-tx)}
+.rzc{border-left-color:var(--red)}
+.gr.rz .gc small{color:var(--red-tx)}
 </style>
 </head>
 <body>
@@ -919,7 +919,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-221443'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-221536'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
