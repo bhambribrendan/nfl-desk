@@ -971,6 +971,10 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .h2h .hbh{border-top:0;padding:14px 6px 8px}
 .h2h .bench-tg{display:block;width:auto;min-height:40px;margin:6px auto 14px;padding:0 18px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;text-align:center}
 @media (max-width:700px){ .h2h .hrow{grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);column-gap:5px} .h2h .hrow .slot{padding-top:16px} }
+
+/* Injury news: one pill per player */
+.inj .ir.mod{border-top:0;margin-bottom:10px;border-radius:18px;padding:14px 16px}
+.inj .ir small.irl{color:var(--ink2);margin-top:4px}
 </style>
 </head>
 <body>
@@ -1006,7 +1010,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-224006'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-224158'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1533,17 +1537,22 @@ function injuryNews(){
   rows.sort((a,b)=>(a.k==='me'?0:1)-(b.k==='me'?0:1));
   const ev=[];
   for(const r of S.upd.injLog){ const id=idsByName(r.name).find(i=>ownKind(i)); if(!id) continue;
-    ev.push({t:r.t,id,txt:r.kind==='status'?`${r.from?r.from+' → ':''}${r.to}${r.type?' · '+r.type:''}`:`${r.to}${r.type?' · '+r.type:''}${r.note?' — '+r.note:''}`}); }
+    ev.push({t:r.t,id,txt:r.kind==='status'?`${r.from?r.from+' → ':''}${r.to}`:`${r.to}${r.type?' · '+r.type:''}${r.note?' — '+r.note:''}`}); }
   for(const g of S.games){ const sm=S.summaries[g.id]; if(!sm) continue; for(const pl of sm.plays){ const t=String(pl.text||''); const re=/([A-Z]{2,4})-([A-Z][a-z]{0,2}\.\s?[A-Z][\w'’.-]+) (was injured|has returned)/g; let m;
     while((m=re.exec(t))){ const id=resolveNm(m[2],[m[1]],['QB','RB','WR','TE','K']); if(!id||!ownKind(id)) continue; ev.push({t:Date.parse(pl.wallclock||pl.modified||0)||0,id,txt:(m[3]==='has returned'?'Back in the game':'Injured during the play')+` · ${g.away.abbr} @ ${g.home.abbr} · ${pl.clock?.displayValue||''} ${ord(pl.period?.number)}`,g:g.id}); } } }
   ev.sort((a,b)=>b.t-a.t);
   const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'now':m<60?m+'m':m<1440?Math.round(m/60)+'h':new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); };
   const pic=(id,k)=>`<img class="${oImg(k)}" src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>`;
-  let h=`<div class="sect">Injury news</div><section class="mod inj">`;
-  if(!rows.length&&!ev.length) return h+`<div class="empty">Nothing on the injury report for your or your opponents' starters.</div></section>`;
-  h+=rows.map(({id,p,r,k})=>`<div class="ir" data-prof="${id}">${pic(id,k)}<div><b class="${oNm(k)}">${esc(p.name)}</b><small>${p.pos} · ${p.team}${r.type?' · '+esc(r.type):''}${r.ret?' · back '+new Date(r.ret+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):''}</small></div><span class="st ${/Out|Reserve|Doubtful|Suspen/.test(r.status)?'bad':'warn'}">${esc(r.status)}</span></div>`).join('');
-  if(ev.length) h+=`<div class="irh">Latest</div>`+ev.slice(0,12).map(x=>{const k=ownKind(x.id);return `<div class="ir" data-prof="${x.id}">${pic(x.id,k)}<div><b class="${oNm(k)}">${esc(pname(x.id))}</b><small>${esc(x.txt)}</small></div><span class="ago">${ago(x.t)}</span></div>`}).join('');
-  return h+'</section>';
+  // one pill per player: report status (if any) + only that player's most recent update
+  const latest={}; for(const x of ev) if(!latest[x.id]) latest[x.id]=x;
+  const byId={}; rows.forEach(r=>byId[r.id]=r); Object.keys(latest).forEach(id=>{ if(!byId[id]){ const p=sl.players[id]; if(p) byId[id]={id,p,r:null,k:ownKind(id)}; } });
+  const list=Object.values(byId).sort((a,b)=>(a.k==='me'?0:1)-(b.k==='me'?0:1)||(latest[b.id]?.t||0)-(latest[a.id]?.t||0));
+  let h=`<div class="sect">Injury news</div><div class="inj">`;
+  if(!list.length) return h+`<div class="mod"><div class="empty">Nothing on the injury report for your or your opponents' starters.</div></div></div>`;
+  h+=list.map(({id,p,r,k})=>{ const x=latest[id];
+    const sub=[p.pos,p.team,r?.type?esc(r.type):'',r?.ret?'back '+new Date(r.ret+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):''].filter(Boolean).join(' · ');
+    return `<div class="ir mod" data-prof="${id}">${pic(id,k)}<div><b class="${oNm(k)}">${esc(p.name)}</b><small>${sub}</small>${x?`<small class="irl">${esc(x.txt)} · ${ago(x.t)==='now'?'just now':ago(x.t)+(/^\d/.test(ago(x.t))?' ago':'')}</small>`:''}</div>${r?`<span class="st ${/Out|Reserve|Doubtful|Suspen/.test(r.status)?'bad':'warn'}">${esc(r.status)}</span>`:''}</div>`; }).join('');
+  return h+'</div>';
 }
 function teamName(d,r){ if(!r) return '—'; const u=d.users.find(u=>u.user_id===r.owner_id); return u?.metadata?.team_name||u?.display_name||'Team '+r.roster_id; }
 function sideCard(d,r,m,me){
