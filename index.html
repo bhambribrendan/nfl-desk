@@ -859,6 +859,10 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 
 /* official scores are always plain white — color is only for pace (projections) and ownership */
 .ht.me .big,.am .me b{color:#fff}
+
+/* horizontal scrollers (league tabs, matchup cards, filter chips) never show a scrollbar */
+.lgtabs,.strip,.filt{scrollbar-width:none;-ms-overflow-style:none}
+.lgtabs::-webkit-scrollbar,.strip::-webkit-scrollbar,.filt::-webkit-scrollbar{display:none;width:0;height:0}
 </style>
 </head>
 <body>
@@ -894,7 +898,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-215836'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-220254'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1586,7 +1590,7 @@ function rosterBadges(id){
 }
 /* ---------------- head-to-head matchup ---------------- */
 function headshot(id,pos){ return pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`; }
-const softBreak=t=>esc(t).replace(/([\/=&_\-])/g,'$1<wbr>'); // let long names wrap after / = & _ -
+const softBreak=t=>esc(t).replace(/(&amp;|[\/=_\-])/g,'$1<wbr>'); // let long names wrap after / = & _ -
 function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=opts.bench??S.showBench;
   const sl=S.sleeper, key=scoreKey(d.league), slots=d.league.roster_positions.filter(x=>!['BN','IR','TAXI'].includes(x));
   const T=(r,m)=>{ const u=d.users.find(u=>u.user_id===r.owner_id); return {name:teamName(d,r),user:u?.display_name||'',av:u?.avatar?`https://sleepercdn.com/avatars/thumbs/${u.avatar}`:'',rec:`${r.settings?.wins??0}-${r.settings?.losses??0}`,pts:m.points||0,proj:matchupProj(m,key),left:m.starters.filter(p=>{const pl=sl.players[p];return pl&&pl.team&&!gameStatusFor(pl.team).done;}).length,m,r}; };
