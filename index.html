@@ -889,6 +889,10 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .wpl{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .wpl b{font-size:15px;color:#fff;font-variant-numeric:tabular-nums}
 .wpl span{font-size:12px;color:var(--mute)}
+
+/* matchup rows: the name never gives way to the injury tag (tags are 1-3 letters) */
+.hp .nm span.sn,.hp .nm span.fn{flex:0 1 auto}
+.hp .nm em{margin-left:2px}
 </style>
 </head>
 <body>
@@ -924,7 +928,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-221856'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-222008'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1625,6 +1629,7 @@ function rosterBadges(id){
 }
 /* ---------------- head-to-head matchup ---------------- */
 function headshot(id,pos){ return pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`; }
+const injAb=t=>({questionable:'Q',doubtful:'D',out:'O',ir:'IR',pup:'PUP',suspended:'SUS',sus:'SUS',na:'NA',cov:'COV',dnr:'DNR'})[String(t||'').trim().toLowerCase()]||String(t||'').slice(0,3).toUpperCase(); // injury status -> short tag
 const softBreak=t=>esc(t).replace(/(&amp;|[\/=_\-])/g,'$1<wbr>'); // let long names wrap after / = & _ -
 function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=opts.bench??S.showBench;
   const sl=S.sleeper, key=scoreKey(d.league), slots=d.league.roster_positions.filter(x=>!['BN','IR','TAXI'].includes(x));
@@ -1634,7 +1639,7 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
   const short=(id,p)=>{ if(p.pos==='DEF') return (p.name||pname(id)).split(' ').pop(); const n=pname(id).split(' '); return n.length>1?n[0][0]+'. '+n.slice(1).join(' '):n[0]; };
   const cell=(id,pts,right)=>{ const p=sl.players[id]||{}, st=sl.statsById?.[id]?.stats||{}, pr=sl.projById?.[id]?.stats?.[key], gs=p.team?gameStatusFor(p.team):{txt:'—'}, lp=liveProj(id,+pts,key), line=statLine(p.pos,st);
     const x=p.team&&teamOf(TEAMMAP[p.team]||p.team); const vs=x?(x.t===x.g.home?'vs ':'@ ')+x.opp.abbr:'';
-    return `<div class="hp ${right?'r':''} ${gs.done?'done':gs.live?'live':''}" data-prof="${id}"><img src="${headshot(id,p.pos)}" alt="" onerror="this.style.visibility='hidden'"><b class="nm"><span class="fn">${esc(pname(id))}</span><span class="sn">${esc(short(id,p))}</span>${p.inj?`<em>${esc(p.inj)}</em>`:''}</b><small class="mt">${p.pos||''} · ${p.team||'FA'}${vs?' '+vs:''}<i> · </i><span class="gst ${gs.live?'lv':''}">${esc(gs.txt)}</span></small>${line?`<small class="ln">${esc(line)}</small>`:''}<div class="hs num"><b>${(+pts).toFixed(1)}</b><small class="${pr==null||gs.done?'':playerPace(id,+pts,pr)}">${pr==null?'':gs.done?pr.toFixed(1):'→ '+lp.toFixed(1)}</small></div></div>`; };
+    return `<div class="hp ${right?'r':''} ${gs.done?'done':gs.live?'live':''}" data-prof="${id}"><img src="${headshot(id,p.pos)}" alt="" onerror="this.style.visibility='hidden'"><b class="nm"><span class="fn">${esc(pname(id))}</span><span class="sn">${esc(short(id,p))}</span>${p.inj?`<em title="${esc(p.inj)}">${esc(injAb(p.inj))}</em>`:''}</b><small class="mt">${p.pos||''} · ${p.team||'FA'}${vs?' '+vs:''}<i> · </i><span class="gst ${gs.live?'lv':''}">${esc(gs.txt)}</span></small>${line?`<small class="ln">${esc(line)}</small>`:''}<div class="hs num"><b>${(+pts).toFixed(1)}</b><small class="${pr==null||gs.done?'':playerPace(id,+pts,pr)}">${pr==null?'':gs.done?pr.toFixed(1):'→ '+lp.toFixed(1)}</small></div></div>`; };
   const SL=slot=>slot.replace('SUPER_FLEX','SF').replace('REC_FLEX','RF').replace('WRRB_FLEX','W/R').replace('FLEX','FLX');
   const rows=slots.map((slot,i)=>{ const a=A.m.starters[i], b=B.m.starters[i]; const ap=A.m.players_points?.[a]??A.m.starters_points?.[i]??0, bp=B.m.players_points?.[b]??B.m.starters_points?.[i]??0;
     return `<div class="hrow"><div>${a&&a!=='0'?cell(a,ap,false):'<div class="hp empty-slot">Empty</div>'}</div><div class="slot"><span>${SL(slot)}</span></div><div>${b&&b!=='0'?cell(b,bp,true):'<div class="hp r empty-slot">Empty</div>'}</div></div>`; }).join('');
