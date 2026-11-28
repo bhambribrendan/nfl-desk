@@ -1357,7 +1357,7 @@ function renderFantasy(){
   h+=`<div class="setting"><span>Sleeper username</span><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="tbtn" style="background:var(--btn);color:var(--btnfg);border-color:var(--btn)" id="slpgo">Load</button><span class="note" style="margin:0">Leagues, rosters and matchups come from Sleeper. Points use each league's own scoring. ESPN leagues need a login, so they aren't pulled in; the leaderboard below is standard PPR.</span></div>`;
   if(!sl.user){ h+='<div class="empty">Enter a Sleeper username to load leagues.</div>'; put($('#v-fantasy'),h); wireFantasy(); return; }
   const setting=h; h='';
-  h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)} <span style="opacity:.6;font-weight:500">${{pts_ppr:'PPR',pts_half_ppr:'½ PPR',pts_std:'Std'}[scoreKey(l)]}</span></button>`).join('')}</div>`;
+  h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)}</button>`).join('')}</div>`;
   const d=sl.data[sl.league];
   if(d){
     const my=d.rosters.find(r=>r.owner_id===sl.user.user_id||(r.co_owners||[]).includes(sl.user.user_id));
