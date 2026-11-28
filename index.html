@@ -893,6 +893,11 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 /* matchup rows: the name never gives way to the injury tag (tags are 1-3 letters) */
 .hp .nm span.sn,.hp .nm span.fn{flex:0 1 auto}
 .hp .nm em{margin-left:2px}
+
+/* Top scorers (Fantasy): 15 rows visible, the rest scroll inside the pill; header sticks */
+.lbwrap{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:var(--r-lg);background:var(--mod);box-shadow:inset 0 .5px 0 rgba(255,255,255,.10),0 0 0 .5px var(--mod-bd);margin-bottom:14px}
+.lbwrap table.lb{margin:0;background:transparent;box-shadow:none;border-radius:0}
+.lbwrap thead th{position:sticky;top:0;z-index:1;background:#141a26}
 </style>
 </head>
 <body>
@@ -928,7 +933,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-222008'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-222211'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1442,7 +1447,7 @@ function renderFantasy(){
   const rows=(sl.stats||[]).filter(r=>r.player&&posMatch(S.lbPos,r.player.position)).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st.pts_ppr||0,proj:sl.projById?.[r.player_id]?.stats?.pts_ppr,snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   rows.sort((a,b)=>(b[S.lbSort]??-1)-(a[S.lbSort]??-1));
-  h+=`<div style="overflow:auto"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?' ▾':''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
+  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?' ▾':''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
   h+=`<div class="sect">Sleeper account</div>`+setting;
   put($('#v-fantasy'),h); wireFantasy();
 }
@@ -1592,7 +1597,10 @@ $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal()
   const end=()=>{ if(!drag){ y0=null; return; } box.classList.remove('drag'); box.style.transform=''; m.style.background=''; const v=dy/Math.max(1,Date.now()-t0); if(dy>120||v>.6) closeModal(); y0=null; drag=false; };
   box.addEventListener('touchend',end); box.addEventListener('touchcancel',end);
 })();
-function wireFantasy(){
+function sizeBoard(){ // Top scorers: show 15 rows, scroll the rest inside the pill
+  const w=document.querySelector('.lbwrap'); if(!w) return; const rows=w.querySelectorAll('tbody tr'), hd=w.querySelector('thead');
+  if(rows.length<=15){ S.lbMaxH=''; w.style.maxHeight=''; return; } const top=hd?hd.offsetHeight:0; S.lbMaxH=(top+rows[15].offsetTop-rows[0].offsetTop)+'px'; w.style.maxHeight=S.lbMaxH; }
+function wireFantasy(){ requestAnimationFrame(sizeBoard);
   const su=$('#slpuser'); if(su){ su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
