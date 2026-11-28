@@ -1130,14 +1130,14 @@ function matchupStrip(){
 }
 const LOGOERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/500-dark/','/500/')}else this.style.visibility='hidden'"`;
 const logoD=t=>String(t.logo||'').replace('/500/','/500-dark/');
-function gameSeg(){ const n=k=>S.games.filter(g=>g.state===k).length; if(S.gseg&&n(S.gseg)) return S.gseg; return n('in')?'in':n('pre')?'pre':'post'; }
+function gameSeg(){ if(S.gseg) return S.gseg; const n=k=>S.games.filter(g=>g.state===k).length; return n('in')?'in':n('pre')?'pre':'post'; } // a tab the user picked stays picked, even when empty
 function renderGames(){
   const seg=gameSeg(), cnt=k=>S.games.filter(g=>g.state===k).length;
   let h=matchupStrip();
   h+=`<div class="seg3 grp">${[['post','Final'],['in','Live'],['pre','Upcoming']].map(([k,l])=>`<button data-gs="${k}" class="${seg===k?'on':''}">${l}${cnt(k)?` <span>${cnt(k)}</span>`:''}</button>`).join('')}</div>`;
   const list=S.games.filter(g=>g.state===seg).sort((a,b)=>seg==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
   const days={}; list.forEach(g=>{ const k=new Date(g.date).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}); (days[k]=days[k]||[]).push(g); });
-  h+=Object.keys(days).length?Object.entries(days).map(([d,gs])=>`<section class="mod gl"><div class="gdh">${esc(d)}</div>${gs.map(gameRow).join('')}</section>`).join(''):`<div class="mod"><div class="empty">${S.games.length?'No games here right now.':'Loading this week’s games…'}</div></div>`;
+  h+=Object.keys(days).length?Object.entries(days).map(([d,gs])=>`<section class="mod gl"><div class="gdh">${esc(d)}</div>${gs.map(gameRow).join('')}</section>`).join(''):`<div class="mod gl"><div class="empty">${S.games.length?{in:'No games are currently live.',pre:'No upcoming games left this week.',post:'No games have finished yet this week.'}[seg]:'Loading this week’s games…'}</div></div>`;
   put($('#v-games'),h);
   document.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{ S.gseg=b.dataset.gs; renderGames(); });
 }
