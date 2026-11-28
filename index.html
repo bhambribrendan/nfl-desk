@@ -898,7 +898,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-220648'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-220858'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1463,7 +1463,7 @@ function statLine(pos,st){
 /* ---------------- player profile ---------------- */
 S.prof={cache:{},open:null,season:null};
 function profList(id,src){ // players to swipe through: the list the tapped player came from
-  let ids=[]; const box=src&&src.closest('.h2h,.tops-list,.feed,.inj,table,.gl,.gd,.ufeed,.mod');
+  let ids=[]; const box=src&&['.h2h','.tops-list','.gd','.feed','.inj','table','.gl','.mod','.mscroll'].map(q=>src.closest(q)).find(Boolean); // most specific player list first; a game's detail tab counts as one list
   if(box){ if(box.classList.contains('h2h')){ const right=!!src.closest('.hrow>div:last-child'); ids=(right?box.dataset.lb:box.dataset.la||'').split(',').filter(Boolean); } else ids=[...box.querySelectorAll('[data-prof]')].map(e=>e.dataset.prof).filter(Boolean); }
   ids=[...new Set(ids)]; if(!ids.includes(id)) ids=[id]; const i=ids.indexOf(id); return ids.slice(Math.max(0,i-30),i+31);
 }
@@ -1663,7 +1663,7 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
     const pl=[...sm.plays].reverse();
     h+=`<div class="note">Newest first. Highlighted rows are scores, turnovers, 20+ yard plays and injuries.</div>`+pl.map(p=>{const tags=classifyPlay(p);return `<div class="pl ${tags.length?'big':''} ${p.scoringPlay?'score':''}"><span class="when">${p.clock?.displayValue||''} ${ord(p.period?.number)}<br>${p.driveTeam||''}</span><span>${tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}${esc(p.text)}${(w=>w?`<span class="who">${w}</span>`:'')(playChips({g,team:p.driveTeam,full:p.text,text:p.text}))}</span></div>`}).join('');
   } else {
-    h+=sm.injuries.map(t=>`<div class="h">${t.team}</div>`+(t.list.length?t.list.map(i=>`<div class="dv"><span><b class="${oNm(ownKind(idByName(i.name)))}">${esc(i.name)}</b> <small>${i.pos||''}</small></span><span class="res">${esc(i.status)}</span></div>`).join(''):'<div class="note">No listed injuries.</div>')).join('')||'<div class="note">No injury report available.</div>';
+    h+=sm.injuries.map(t=>`<div class="h">${t.team}</div>`+(t.list.length?t.list.map(i=>`<div class="dv" data-prof="${idByName(i.name)||''}"><span><b class="${oNm(ownKind(idByName(i.name)))}">${esc(i.name)}</b> <small>${i.pos||''}</small></span><span class="res">${esc(i.status)}</span></div>`).join(''):'<div class="note">No listed injuries.</div>')).join('')||'<div class="note">No injury report available.</div>';
   }
   return h; }
 function gamePage(g,active){
