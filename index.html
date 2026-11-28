@@ -805,6 +805,17 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .bx td.fp,.lb td.fp,.glog td.fp{color:#fff}
 .fa{background:rgba(255,255,255,.1);color:var(--ink2)}
 .dv .res.cur{background:rgba(255,255,255,.14);color:#fff}
+
+/* ---------- player / matchup sheet: always in the DOM, slides with a spring, drag to close ---------- */
+.modal{display:flex!important;visibility:hidden;pointer-events:none;background:rgba(0,0,0,0);transition:background .3s ease,visibility 0s linear .4s}
+.modal.on{visibility:visible;pointer-events:auto;background:rgba(0,0,0,.35);transition:background .3s ease}
+.mbox{transform:translateY(calc(100% + 60px));transition:transform .34s cubic-bezier(.4,0,.6,1);will-change:transform;backface-visibility:hidden}
+.modal.on .mbox{transform:none;transition:transform .6s var(--spring)}
+.mbox.drag{transition:none!important}
+.mbox .mscroll{overscroll-behavior-y:contain}
+.pskel{height:320px;border-radius:var(--r-lg);background:linear-gradient(100deg,rgba(255,255,255,.04) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.04) 70%) 0 0/300% 100%;animation:pskel 1.2s ease-in-out infinite}
+@keyframes pskel{to{background-position:-100% 0}}
+@media (max-width:700px){ .mbox{height:92dvh;max-height:92dvh} }
 </style>
 </head>
 <body>
@@ -1390,7 +1401,7 @@ function statLine(pos,st){
 S.prof={cache:{},open:null,season:null};
 async function openProfile(id){
   if(!id) return; const sl=S.sleeper; S.openMu=null; S.prof.open=id; S.prof.season=S.prof.season||sl.season;
-  $('#mbox').innerHTML='<div class="mhd"><span>Player profile</span><button class="x" id="mx">×</button></div><div class="mscroll"><div class="empty">Loading…</div></div>'; $('#mx').onclick=closeModal; $('#modal').classList.add('on'); lockBody(true);
+  $('#mbox').innerHTML='<div class="mhd"><span>Player profile</span><button class="x" id="mx">×</button></div><div class="mscroll"><div class="pskel"></div></div>'; $('#mbox .mscroll').scrollTop=0; $('#mx').onclick=closeModal; showModal();
   try{ await loadProfile(id,S.prof.season); }catch(e){ $('#mbox .mscroll').innerHTML=`<div class="empty">Couldn't load this player (${esc(e.message)}).</div>`; return; }
   renderProfile();
 }
@@ -1442,6 +1453,8 @@ function renderProfile(){
   $('#mx').onclick=closeModal; box.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{ S.prof.season=b.dataset.ps; try{ await loadProfile(id,S.prof.season); }catch(e){} renderProfile(); });
 }
 function openMatchup(mid){ S.openMu={league:S.sleeper.league,mid}; renderModal(); }
+// open the player/matchup sheet: make it visible first, then slide it up on the next frame so the spring transition runs
+function showModal(){ const m=$('#modal'); if(m.classList.contains('on')) return; lockBody(true); m.getBoundingClientRect(); requestAnimationFrame(()=>m.classList.add('on')); }
 function closeModal(){ S.openMu=null; S.prof.open=null; $('#modal').classList.remove('on'); lockBody(false); }
 function renderModal(){
   const sl=S.sleeper, o=S.openMu; if(!o) return; const d=sl.data[o.league]; if(!d) return closeModal();
@@ -1450,10 +1463,19 @@ function renderModal(){
   const meA=ra.owner_id===sl.user.user_id, meB=rb.owner_id===sl.user.user_id;
   const [A,MA,B,MB]=meB?[rb,b,ra,a]:[ra,a,rb,b];
   const box=$('#mbox'); const sc=box.querySelector('.mscroll')?.scrollTop||0;
-  box.innerHTML=`<div class="mhd"><span>${esc(d.league.name)} · Week ${sl.week}</span><button class="x" id="mx" aria-label="Close">×</button></div><div class="mscroll">${h2h(d,A,MA,B,MB,{mine:meA||meB,bench:true,noToggle:true})}</div>`;
-  box.querySelector('.mscroll').scrollTop=sc; $('#mx').onclick=closeModal; $('#modal').classList.add('on'); lockBody(true);
+  put(box,`<div class="mhd"><span>${esc(d.league.name)} · Week ${sl.week}</span><button class="x" id="mx" aria-label="Close">×</button></div><div class="mscroll">${h2h(d,A,MA,B,MB,{mine:meA||meB,bench:true,noToggle:true})}</div>`);
+  box.querySelector('.mscroll').scrollTop=sc; $('#mx').onclick=closeModal; showModal();
 }
 $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+(function modalDrag(){ // swipe down from the top of the player / matchup sheet to close it
+  const m=$('#modal'), box=$('#mbox'); let y0=null,x0=0,dy=0,t0=0,drag=false;
+  box.addEventListener('touchstart',e=>{ if(!m.classList.contains('on')) return; const sc=box.querySelector('.mscroll'); if(sc&&sc.contains(e.target)&&sc.scrollTop>0){ y0=null; return; } y0=e.touches[0].clientY; x0=e.touches[0].clientX; t0=Date.now(); dy=0; drag=false; },{passive:true});
+  box.addEventListener('touchmove',e=>{ if(y0==null) return; const d=e.touches[0].clientY-y0, dx=e.touches[0].clientX-x0;
+    if(!drag){ if(d>8&&d>Math.abs(dx)*1.2){ drag=true; box.classList.add('drag'); } else if(Math.abs(dx)>8||d<-4){ y0=null; return; } else return; }
+    dy=Math.max(0,d); box.style.transform=`translateY(${dy}px)`; m.style.background=`rgba(0,0,0,${(.35*(1-Math.min(1,dy/500))).toFixed(3)})`; e.preventDefault(); },{passive:false});
+  const end=()=>{ if(!drag){ y0=null; return; } box.classList.remove('drag'); box.style.transform=''; m.style.background=''; const v=dy/Math.max(1,Date.now()-t0); if(dy>120||v>.6) closeModal(); y0=null; drag=false; };
+  box.addEventListener('touchend',end); box.addEventListener('touchcancel',end);
+})();
 function wireFantasy(){
   const su=$('#slpuser'); if(su){ su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
