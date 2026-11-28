@@ -846,6 +846,10 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 /* pace colors on fantasy projections: green = ahead of projection so far, red = behind, plain = not started / on pace */
 .ht .big small.up,.hp .hs small.up{color:var(--mine);font-weight:600}
 .ht .big small.dn,.hp .hs small.dn{color:var(--opp);font-weight:600}
+
+/* menu footer: just "Updated Xm ago" — refreshing is always automatic */
+.mft{margin-top:2px;padding:10px 14px 6px;min-height:0}
+.mft .upd{font-size:13px}
 </style>
 </head>
 <body>
@@ -862,7 +866,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
     <button data-v="fantasy" role="tab"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8L12 2.5z"/></svg></span><span class="lb">Fantasy</span></button>
   </div>
   <div class="mlg" id="mlg"></div>
-  <div class="mft"><span class="upd"><i class="dot" id="dot"></i><span id="upd">Loading…</span></span><label class="chk" title="Games every 6s, fantasy every 30s"><input type="checkbox" id="auto" checked> Auto</label><button class="mrf" id="refresh" aria-label="Refresh now"><svg class="ric" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
+  <div class="mft"><span class="upd"><i class="dot" id="dot"></i><span id="upd">Loading…</span></span></div>
 </div></nav>
 
 <main class="wrap">
@@ -1052,12 +1056,14 @@ async function refreshSleeper(){
 }
 function finishStatus(){ S.err=Object.values(S.errs).join(' · ')||null; if(!S.busyG&&!S.busyS) setStatus(S.err?'err':'ok'); }
 async function refresh(){ await Promise.all([refreshGames(),refreshSleeper()]); }
+function updAgo(){ if(!S.lastOk) return 'Updating…'; const s=Math.round((Date.now()-S.lastOk)/1000); return s<60?'Updated just now':s<3600?`Updated ${Math.floor(s/60)}m ago`:`Updated ${Math.floor(s/3600)}h ago`; }
+setInterval(()=>{ if(!S.err&&$('#upd')) $('#upd').textContent=updAgo(); },15000);
 function setStatus(k){
   $('#dot').className='dot '+(k==='ok'?'':k);
-  $('#upd').textContent = k==='busy'?'Updating…':(S.err?S.err:(S.lastOk?'Updated '+S.lastOk.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}):''));
+  S.statusK=k; $('#upd').textContent = S.err?S.err:updAgo();
   $('#upd').title=S.err||'';
 }
-function schedule(){ clearInterval(S.timer); clearInterval(S.timer2); if($('#auto').checked){ S.timer=setInterval(refreshGames,GAMES_MS); S.timer2=setInterval(refreshSleeper,SLEEPER_MS); } }
+function schedule(){ clearInterval(S.timer); clearInterval(S.timer2); S.timer=setInterval(refreshGames,GAMES_MS); S.timer2=setInterval(refreshSleeper,SLEEPER_MS); }
 
 /* ---------------- helpers ---------------- */
 const teamLogo=a=>`https://a.espncdn.com/i/teamlogos/nfl/500/${String(TEAMMAP[a]||a||'').toLowerCase()}.png`;
@@ -1697,9 +1703,7 @@ document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]');
   const lg=e.target.closest('[data-lg]'); if(lg){ menu(false); S.sleeper.league=lg.dataset.lg; localStorage.setItem('slp_league',lg.dataset.lg); document.querySelector('.tabs button[data-v=fantasy]').click(); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ menu(false); closeGame(); closeModal(); } if(e.key==='Enter'&&(e.target.classList?.contains('g')||e.target.classList?.contains('gr'))) openGame(e.target.dataset.g); });
 $('#ov').onclick=closeGame;
-$('#refresh').onclick=refresh;
 
-$('#auto').onchange=schedule;
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
 
 restoreUI();
