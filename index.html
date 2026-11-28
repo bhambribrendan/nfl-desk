@@ -863,6 +863,13 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 /* horizontal scrollers (league tabs, matchup cards, filter chips) never show a scrollbar */
 .lgtabs,.strip,.filt{scrollbar-width:none;-ms-overflow-style:none}
 .lgtabs::-webkit-scrollbar,.strip::-webkit-scrollbar,.filt::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* Games: a day header, then each game as its own pill */
+.gl{margin-bottom:6px}
+.gl .gdh{margin:22px 6px 10px;padding:0;text-align:left;font-size:17px;font-weight:700;letter-spacing:-.01em;color:#fff}
+.gl:first-of-type .gdh{margin-top:8px}
+.gl .gr{border-top:0;margin-bottom:10px;padding:14px 8px;border-radius:var(--r-lg)}
+.gl .gr:active{background:rgba(30,35,55,.6)}
 </style>
 </head>
 <body>
@@ -898,7 +905,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-220858'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-221004'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1222,7 +1229,7 @@ function renderGames(){
   h+=`<div class="seg3 grp">${[['post','Final'],['in','Live'],['pre','Upcoming']].map(([k,l])=>`<button data-gs="${k}" class="${seg===k?'on':''}">${l}${cnt(k)?` <span>${cnt(k)}</span>`:''}</button>`).join('')}</div>`;
   const list=S.games.filter(g=>g.state===seg).sort((a,b)=>seg==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
   const days={}; list.forEach(g=>{ const k=new Date(g.date).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}); (days[k]=days[k]||[]).push(g); });
-  h+=Object.keys(days).length?Object.entries(days).map(([d,gs])=>`<section class="mod gl"><div class="gdh">${esc(d)}</div>${gs.map(gameRow).join('')}</section>`).join(''):`<div class="mod gl"><div class="empty">${S.games.length?{in:'No games are currently live.',pre:'No upcoming games left this week.',post:'No games have finished yet this week.'}[seg]:'Loading this week’s games…'}</div></div>`;
+  h+=Object.keys(days).length?Object.entries(days).map(([d,gs])=>`<section class="gl"><h3 class="gdh">${esc(d)}</h3>${gs.map(gameRow).join('')}</section>`).join(''):`<div class="mod gl"><div class="empty">${S.games.length?{in:'No games are currently live.',pre:'No upcoming games left this week.',post:'No games have finished yet this week.'}[seg]:'Loading this week’s games…'}</div></div>`;
   put($('#v-games'),h);
   document.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{ S.gseg=b.dataset.gs; renderGames(); });
 }
@@ -1232,7 +1239,7 @@ function gameRow(g){
   const top=pre?new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):esc(g.detail);
   const sub=pre?esc(g.odds||g.tv||''):live?(g.sit.down?`${esc(g.sit.down)}${g.sit.pos?' · '+esc(g.sit.pos):''}`:esc(g.tv||'')):'';
   const chips=myChips(g);
-  return `<div class="gr ${live?'live':''} ${live&&g.sit.rz?'rz':''}" data-g="${g.id}" tabindex="0">${side(g.away,g.home,'sa')}<div class="gc"><b>${live?'<i class="ld"></i>':''}${top}</b>${sub?`<small>${sub}</small>`:''}</div>${side(g.home,g.away,'sh')}${chips?`<div class="gx">${chips}</div>`:''}</div>`;
+  return `<div class="gr mod ${live?'live':''} ${live&&g.sit.rz?'rz':''}" data-g="${g.id}" tabindex="0">${side(g.away,g.home,'sa')}<div class="gc"><b>${live?'<i class="ld"></i>':''}${top}</b>${sub?`<small>${sub}</small>`:''}</div>${side(g.home,g.away,'sh')}${chips?`<div class="gx">${chips}</div>`:''}</div>`;
 }
 /* ---------------- render: big plays ---------------- */
 const TAGN={TD:'Touchdown',FG:'Field goal',TO:'Turnover',BIG:'20+ yards',INJ:'Injury',RZ:'Red zone',SAFETY:'Safety'};
