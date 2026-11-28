@@ -187,14 +187,10 @@ label.chk input{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .chip{background:var(--surf3);color:var(--ink);border-radius:999px;padding:3px 10px 3px 4px;font-size:var(--t-cap);font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .chip img{width:18px;height:18px;border-radius:50%;object-fit:cover;background:var(--surf4)}
 .chip.me{background:var(--green-soft);color:var(--green-tx);font-weight:600}
-.chip.opp{color:var(--ink2)}
-.chip .pt{font-weight:700;color:var(--ink)}
-.chip .cl{font-weight:400;opacity:.8}
+.chip.opp{background:var(--red-soft);color:var(--red-tx);font-weight:600}
+.chip .pt{font-family:var(--f-round);font-weight:700;font-variant-numeric:tabular-nums;color:inherit}
 .chip[data-prof]{cursor:pointer}
-.chip .pp{font-family:var(--f-round);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink2);margin-left:2px}
-.chip .pp.up{color:var(--green-tx)}
-.chip .cl::before{content:"·";margin:0 5px 0 1px}
-.chip.opp{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.chip .pp{font-family:var(--f-round);font-weight:700;font-variant-numeric:tabular-nums;color:inherit;margin-left:2px}
 
 /* ---------- tags ---------- */
 .tag{display:inline-block;font-size:var(--t-cap);font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px;vertical-align:1px;color:var(--ink);background:var(--surf3);line-height:1.4}
@@ -1032,7 +1028,7 @@ function updatesList(){
   // 3) my-player events from the big-play feed (TD, 20+, turnover)
   for(const p of S.plays){ const mine=involvedIds(p.full||p.text); const oppIds=involvedOpp(p.full||p.text); if(!mine.length&&!oppIds.length) continue; if(!p.tags.some(t=>['TD','BIG','TO','SAFETY'].includes(t))) continue;
     const who=(mine.length?mine:oppIds).map(id=>pname(id)).join(', ');
-    items.push({t:Date.parse(p.wall)||0,kind:mine.length?'my-play':'opp-play',tags:p.tags,title:`${who}${p.yd?` · ${p.yd} yds`:''}`,body:p.text,g:p.g,clock:`${p.clock||''} ${ord(p.period)}`,mine,opp:oppIds,id:'m'+p.id}); }
+    items.push({t:Date.parse(p.wall)||0,kind:mine.length?'my-play':'opp-play',tags:p.tags,title:`${who}${p.yd?` · ${p.yd} yds`:''}`,body:p.text,g:p.g,clock:`${p.clock||''} ${ord(p.period)}`,mine,opp:oppIds,play:p,id:'m'+p.id}); }
   items.sort((a,b)=>b.t-a.t);
   return items;
 }
@@ -1047,7 +1043,7 @@ function renderUpdates(){
   let h=`<div class="filt pmode"><span class="grp"><button data-um="0" class="${!S.upd.mine?'on':''}">Everything</button><button data-um="1" class="${S.upd.mine?'on':''}">★ My players</button></span><span class="note" style="margin:0 0 0 8px">Injuries from the play-by-play and ESPN's report (status changes are logged as they happen), plus scores, 20+ yard plays and turnovers by your starters (★ My players) and your opponents' starters (Everything only).</span></div>`;
   if(mineNow.length) h+=`<div class="sect">Your starters on the injury report</div><div class="ustat">${mineNow.map(({id,p,r})=>`<div class="usr" data-prof="${id}"><img src="${thumb(id,p.pos)}" alt="" ${IMGERR}><div><b>${esc(p.name)} <span class="st ${/Out|Reserve|Doubtful/.test(r.status)?'bad':'warn'}">${esc(r.status)}</span></b><small>${p.pos} · ${p.team}${r.type?' · '+esc(r.type):''}${r.ret?' · est. '+new Date(r.ret+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):''} · ${esc(sl.mine[id].join(', '))}</small>${r.note?`<small class="nt">${esc(r.note)}</small>`:''}</div></div>`).join('')}</div>`;
   const KN={'inj-play':'Injury on the field','inj-back':'Returned to the game','inj-status':'Injury report','inj-note':'Injury update','my-play':'Your player','opp-play':"Opponent's player"};
-  const chips=x=>[...(x.mine||[]).map(id=>`<span class="chip me"><img src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>${esc(pname(id))}<span class="cl">Yours · ${esc(sl.mine[id].join(', '))}</span></span>`),...(x.opp||[]).map(id=>`<span class="chip opp"><img src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>${esc(pname(id))}<span class="cl">Opponent · ${esc(sl.opp[id].join(', '))}</span></span>`)].join('');
+  const chips=x=>x.play?playChips(x.play):[...(x.mine||[]).map(id=>`<span class="chip me"><img src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>${esc(pname(id))}</span>`),...(x.opp||[]).map(id=>`<span class="chip opp"><img src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>${esc(pname(id))}</span>`)].join('');
   h+=`<div class="sect">Feed <span>${list.length} item${list.length===1?'':'s'}</span></div><div class="ufeed">${list.length?list.slice(0,150).map(x=>`<div class="ui ${x.kind} ${x.t>S.upd.seenAt?'fresh':''}" ${x.g?`data-g="${x.g.id}"`:''}><div class="uh"><span class="uk">${KN[x.kind]}</span><span class="ut">${x.t?new Date(x.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}${x.g?` · ${x.g.away.abbr} @ ${x.g.home.abbr} · ${esc(x.clock||'')}`:''}</span></div>${x.tags?`<div class="tgs">${x.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<b class="ttl">${esc(x.title)}</b><div class="ub">${esc(x.body||'')}</div>${chips(x)?`<div class="who">${chips(x)}</div>`:''}</div>`).join(''):'<div class="empty">Nothing yet. Injuries and your players’ big plays show up here as they happen.</div>'}</div>`;
   $('#v-updates').innerHTML=h;
   document.querySelectorAll('[data-um]').forEach(b=>b.onclick=()=>{ S.upd.mine=b.dataset.um==='1'; renderUpdates(); });
@@ -1108,15 +1104,14 @@ function playChips(p){ // every fantasy-relevant player on the play, with points
   const fx=playFantasy(p); const ids=new Set(fx.map(x=>x.id)); const txt=p.full||p.text;
   for(const id of [...involvedIds(txt),...involvedOpp(txt)]) if(!ids.has(id)){ ids.add(id); fx.push({id,pts:null}); }
   return fx.map(({id,pts})=>{ const pl=sl.players[id]||{}; const kind=sl.mine?.[id]?'me':sl.opp?.[id]?'opp':'';
-    const lab=kind==='me'?'Yours · '+sl.mine[id].join(', '):kind==='opp'?'Opponent · '+sl.opp[id].join(', '):'';
-    const pp=pts==null?'':`<b class="pp ${pts>0?'up':pts<0?'dn':''}">${pts>0?'+':pts<0?'−':''}${Math.abs(pts).toFixed(1)}</b>`;
-    return `<span class="chip ${kind}" data-prof="${id}"><img src="${thumb(id,pl.pos)}" alt="" ${IMGERR}>${esc(pname(id))}${pp}${lab?`<span class="cl">${esc(lab)}</span>`:''}</span>`; }).join('');
+    const pp=pts==null?'':`<b class="pp">${pts>0?'+':pts<0?'−':''}${Math.abs(pts).toFixed(1)}</b>`;
+    return `<span class="chip ${kind}" data-prof="${id}"><img src="${thumb(id,pl.pos)}" alt="" ${IMGERR}>${esc(pname(id))}${pp}</span>`; }).join('');
 }
 function involvedIds(text){ const sl=S.sleeper; if(!sl.mine) return []; text=String(text||''); const out=[]; for(const id of Object.keys(sl.mine)){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const parts=p.name.split(' '); const last=parts.slice(1).join(' ').replace(/ (Jr\.|Sr\.|II|III|IV)$/,''); if(new RegExp(`\\b${parts[0][0]}\\.${last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`).test(text)) out.push(id); } return out; }
 function involved(text){ // flag my / opponent players named in the play text (initial+last name)
   text=String(text||'');
   const sl=S.sleeper; if(!sl.mine) return '';
-  const out=[]; const check=(map,kind)=>{ for(const id of Object.keys(map)){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const parts=p.name.split(' '); const last=parts.slice(1).join(' ').replace(/ (Jr\.|Sr\.|II|III|IV)$/,''); const re=new RegExp(`\\b${parts[0][0]}\\.${last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`); if(re.test(text)) out.push(`<span class="chip ${kind}"><img src="${thumb(id,p.pos)}" alt="" ${IMGERR}>${esc(p.name)}<span class="cl">${kind==='me'?'Yours':'Opponent'} · ${esc(map[id].join(', '))}</span></span>`); } };
+  const out=[]; const check=(map,kind)=>{ for(const id of Object.keys(map)){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const parts=p.name.split(' '); const last=parts.slice(1).join(' ').replace(/ (Jr\.|Sr\.|II|III|IV)$/,''); const re=new RegExp(`\\b${parts[0][0]}\\.${last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`); if(re.test(text)) out.push(`<span class="chip ${kind}"><img src="${thumb(id,p.pos)}" alt="" ${IMGERR}>${esc(p.name)}</span>`); } };
   check(sl.mine,'me'); check(sl.opp,'opp'); return out.join('');
 }
 
