@@ -798,7 +798,7 @@ img.o-me{box-shadow:0 0 0 2px var(--mine)}img.o-opp{box-shadow:0 0 0 2px var(--o
 table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(255,255,255,.04)}
 
 /* green/red are reserved for ownership (my starter / opponent starter) — everything else neutral */
-.ms .pj.up{color:#fff;font-weight:700}
+.ms .pj.up{color:var(--mine);font-weight:600}.ms .pj.dn{color:var(--opp);font-weight:600}
 .tsr .pt{color:#fff}
 .tsr .pt i.up,.tsr .pt i.dn,.tsr .pt i.new{color:var(--mute)}
 .hrow .win{background:rgba(255,255,255,.06)}
@@ -1073,6 +1073,9 @@ function liveProj(id,actual,key){ // actual so far + remaining share of projecti
   const left=p?.team?fracLeft(p.team):0; return actual+pr*left;
 }
 function matchupProj(m,key){ return (m.starters||[]).reduce((t,id,i)=>t+liveProj(id,m.players_points?.[id]??m.starters_points?.[i]??0,key),0); }
+function pace(m,key){ // 'up' if a lineup is scoring ahead of its projection so far, 'dn' if behind, '' before kickoff or within 1 pt
+  let exp=0, act=0, started=false; (m.starters||[]).forEach((id,i)=>{ if(!id||id==='0') return; const p=S.sleeper.players[id], pr=S.sleeper.projById?.[id]?.stats?.[key]||0; const left=p?.team?fracLeft(p.team):1; if(left>=1) return; started=true; exp+=pr*(1-left); act+=+(m.players_points?.[id]??m.starters_points?.[i]??0); });
+  if(!started) return ''; const d=act-exp; return d>1?'up':d<-1?'dn':''; }
 function myMatchups(){ // [{league,my,mm,or,om,myName,opName,myProj,opProj}]
   const sl=S.sleeper, out=[]; if(!sl.user) return out;
   for(const d of Object.values(sl.data)){
@@ -1172,8 +1175,8 @@ function avatarOf(d,r){ const u=r&&d.users.find(u=>u.user_id===r.owner_id); retu
 function matchupStrip(){
   const ms=myMatchups(); if(!ms.length) return '';
   return `<div class="strip">${ms.map(m=>{const lead=m.myProj>=m.opProj;return `<div class="ms" data-lg="${m.league.league_id}"><div class="ln">${esc(m.league.name)}</div>
-    <div class="row me"><img src="${avatarOf(m.d,m.my)}" alt="" ${IMGERR}><span class="tn">${esc(m.myName)}</span><span class="sc num">${(m.mm.points||0).toFixed(1)}</span><span class="pj num ${lead?'up':''}">${m.myProj.toFixed(1)}</span></div>
-    <div class="row"><img src="${avatarOf(m.d,m.or)}" alt="" ${IMGERR}><span class="tn">${esc(m.opName)}</span><span class="sc num">${(m.om?.points||0).toFixed(1)}</span><span class="pj num ${!lead?'up':''}">${m.opProj.toFixed(1)}</span></div>
+    <div class="row me"><img src="${avatarOf(m.d,m.my)}" alt="" ${IMGERR}><span class="tn">${esc(m.myName)}</span><span class="sc num">${(m.mm.points||0).toFixed(1)}</span><span class="pj num ${pace(m.mm,m.key)}">${m.myProj.toFixed(1)}</span></div>
+    <div class="row"><img src="${avatarOf(m.d,m.or)}" alt="" ${IMGERR}><span class="tn">${esc(m.opName)}</span><span class="sc num">${(m.om?.points||0).toFixed(1)}</span><span class="pj num ${m.om?pace(m.om,m.key):''}">${m.opProj.toFixed(1)}</span></div>
 </div>`}).join('')}</div>`;
 }
 const LOGOERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/500-dark/','/500/')}else this.style.visibility='hidden'"`;
