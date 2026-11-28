@@ -832,6 +832,16 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .pcard .mhd{background:transparent;border-bottom:.5px solid var(--line2);padding:14px 16px}
 .ppb{padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
 .ppb .pskel{margin-top:4px}
+
+/* my-matchup cards on Games: logo, name, score and live projection fill the card (no legend) */
+.ms{display:flex;flex-direction:column;padding:14px 16px 12px}
+.ms .ln{margin-bottom:6px;font-size:13px}
+.ms .row{grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"av tn sc" "av tn pj";column-gap:12px;row-gap:1px;padding:7px 0;flex:1;align-items:center}
+.ms .row img{grid-area:av;width:36px;height:36px}
+.ms .tn{grid-area:tn;font-size:17px}
+.ms .sc{grid-area:sc;font-size:28px;align-self:end}
+.ms .pj{grid-area:pj;font-size:13px;align-self:start}
+@media (max-width:700px){ .ms{flex:0 0 88%} }
 </style>
 </head>
 <body>
@@ -1164,7 +1174,7 @@ function matchupStrip(){
   return `<div class="strip">${ms.map(m=>{const lead=m.myProj>=m.opProj;return `<div class="ms" data-lg="${m.league.league_id}"><div class="ln">${esc(m.league.name)}</div>
     <div class="row me"><img src="${avatarOf(m.d,m.my)}" alt="" ${IMGERR}><span class="tn">${esc(m.myName)}</span><span class="sc num">${(m.mm.points||0).toFixed(1)}</span><span class="pj num ${lead?'up':''}">${m.myProj.toFixed(1)}</span></div>
     <div class="row"><img src="${avatarOf(m.d,m.or)}" alt="" ${IMGERR}><span class="tn">${esc(m.opName)}</span><span class="sc num">${(m.om?.points||0).toFixed(1)}</span><span class="pj num ${!lead?'up':''}">${m.opProj.toFixed(1)}</span></div>
-    <div class="lg">score · live proj</div></div>`}).join('')}</div>`;
+</div>`}).join('')}</div>`;
 }
 const LOGOERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/500-dark/','/500/')}else this.style.visibility='hidden'"`;
 const logoD=t=>String(t.logo||'').replace('/500/','/500-dark/');
