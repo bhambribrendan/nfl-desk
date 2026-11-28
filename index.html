@@ -585,7 +585,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(130% 60% at 15% -5%,var(--c1) 0%,transparent 65%),radial-gradient(90% 50% at 100% 10%,color-mix(in srgb,var(--c1) 55%,transparent) 0%,transparent 60%),linear-gradient(180deg,var(--c2) 0%,#04060c 80%)}
 
 /* header: large title + menu pill */
-.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;min-height:0;border:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background .25s,box-shadow .25s;max-width:1200px;margin:0 auto}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(20px + env(safe-area-inset-top)) var(--gutter) 12px;min-height:0;border:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background .25s,box-shadow .25s;max-width:1200px;margin:0 auto}
 body.scrolled .top{background:color-mix(in srgb,var(--c2) 55%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:0 .5px 0 var(--line2)}
 .tt{display:flex;align-items:baseline;gap:10px;min-width:0}
 .top .vt{display:block;margin:0;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
@@ -1682,7 +1682,7 @@ const VT={games:'Games',plays:'Plays',fantasy:'Fantasy',updates:'Updates'};
 function syncTabs(){ document.querySelectorAll('.tabs button').forEach(x=>{ const on=x.dataset.v===S.view; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view));
   $('#mpl').textContent=VT[S.view]||'Games'; const ic=document.querySelector(`.tabs button[data-v=${S.view}] .ic`); if(ic) $('#mpic').innerHTML=ic.innerHTML; setCtx(); }
 function setCtx(c){ document.body.dataset.ctx=c||S.view; }
-function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); if(on){ mn.style.height=''; const top=mn.getBoundingClientRect().top; mn.style.height=Math.min(mn.querySelector('.mni').scrollHeight,window.innerHeight-Math.max(top,0)-16)+'px'; } mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); }
+function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); if(on){ const r=$('#mp').getBoundingClientRect(); mn.style.top=Math.round(r.top)+'px'; mn.style.right=Math.round(window.innerWidth-r.right)+'px'; mn.style.height=''; const top=Math.round(r.top); mn.style.height=Math.min(mn.querySelector('.mni').scrollHeight,window.innerHeight-Math.max(top,0)-16)+'px'; } mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); }
 function renderMenuLeagues(){ const sl=S.sleeper; const el=$('#mlg'); if(!el) return;
   put(el,(sl.leagues||[]).length?`<div class="msep"></div>${sl.leagues.map(l=>`<button data-lg="${l.league_id}" class="${S.view==='fantasy'&&l.league_id===sl.league?'on':''}"><span class="ic">${l.avatar?`<img src="https://sleepercdn.com/avatars/thumbs/${l.avatar}" alt="" ${IMGERR}>`:''}</span><span class="lb">${esc(l.name)}</span></button>`).join('')}`:''); }
 $('#mp').onclick=()=>menu(); $('#scrim').onclick=()=>menu(false);
