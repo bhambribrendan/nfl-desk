@@ -11,12 +11,13 @@ Keep Brendan informed on the NFL and his fantasy teams when he can't watch RedZo
 ## Brendan's setup
 - Sleeper username `brendanbhambri`; three leagues: Bud Ice Invitational (½ PPR), No Fun League (PPR), Dynasty LFG (PPR). "My players" = his starters across all three. Chicago time.
 - ESPN league (FIG Fantasy Football, id 29115116, team 6, PPR) is private; it can be added only once the commissioner makes it public. Yahoo would need an OAuth companion script. No alerts/push notifications for now.
+- Opponents' players are never shown as "mine": ★ My players = my starters only (Plays and Updates). Opponent starters' TD / 20+ / turnover plays still appear in Updates → Everything, labeled "Opponent's player" with a neutral gray bar; player chips read "Yours · League" (green) or "Opponent · League" (outlined).
 - Decisions he's made along the way: keep Top scorers panel; big-plays feed stays a single column (order matters); red zone is red, not green; projections use each league's own scoring; player photos and team logos everywhere; state (tab, filters, username) must survive refresh; no re-render while typing in the username box.
 
 ## Tabs (Nov 2026 remodel)
 - **Games** — ESPN-style grid (live / upcoming / final), win-probability bar, leaders, my-player chips; matchup strip for all three Sleeper leagues on top. Tap a game for the detail drawer (summary, box score with fantasy points, all plays, injuries).
 - **Plays** — one tab with a Big plays / All plays segmented control and a ★ My players filter. Big plays = TD, FG, turnover, 20+ yds, injury, red zone (filter chips). All plays = every play with a mini field graphic and down & distance. Top scorers panel (position + ½ PPR/PPR toggles) sits beside the feed; on phone it's a Feed / Top scorers segment.
-- **Fantasy** — head-to-head matchup per league with live projections and win-probability pill, all matchups (tap to open), PPR leaderboard, player profile sheet with game logs by season.
+- **Fantasy** — head-to-head matchup per league (Sleeper-style rows: slot pill in the center; each side has photo, points + projection, name, pos · team vs opp, game status, stat line all inside its own block; on phone the block stacks with photo and points on top and short names like "T. Lawrence"; bench shown as paired BN rows in the same layout, sorted by points) with live projections and win-probability pill, all matchups (tap to open), PPR leaderboard, player profile sheet with game logs by season.
 - **Updates** — in-game injuries and returns parsed from the play-by-play, ESPN injury-report status changes (diffed every 10 min, logged in localStorage), and TD / 20+ / turnover plays by my starters or my opponents' starters. Everything / ★ My players switch; red badge on the tab counts unseen items.
 
 Removed in the remodel: Usage/trend tab, trade targets, weekly recap, nflverse overlay (`nflverse_2026.js` deleted from the repo, Nov 28 2026).
@@ -33,12 +34,14 @@ Removed in the remodel: Usage/trend tab, trade targets, weekly recap, nflverse o
 - Tint: system indigo. Fixed meanings — red = live and scoring (TD/RZ/safety), orange = field goal, purple = turnover, blue = 20+ yards, green = mine/points, label-inverse = injury.
 - System SF type stack; phone scale 17/15/13/12 (11 min), desktop 14/13/12/11. Scores and fantasy points in SF Rounded (`ui-rounded`) with tabular numerals — the one signature element.
 - Phone: large title per view, bottom tab bar with icons + badges, inset-grouped lists, segmented controls, bottom sheets with a grabber, 44pt controls, safe-area padding. Desktop: toolbar with centered segmented view switcher.
+- Selected filter chips and league tabs use the soft tint (accent-soft fill, accent text), not a solid fill. Play and update cards put tags on their own row above the text. Phone Refresh is a 44pt round icon button.
 - All CSS is in the single `<style>` block at the top of `index.html`; tokens live in `:root` (light) and the `prefers-color-scheme: dark` block; the phone layout is the `@media (max-width:700px)` section at the end.
 
 ## Code map (inside `index.html`)
 State object `S`; `getJSON`; `loadGames/normGame/normSummary`; `classifyPlay/buildPlays`; `loadSleeper/buildMine`; `refreshGames/refreshSleeper/schedule`; `render` (with `keepScroll`, `typing()` guard, `saveUI/restoreUI`); `renderGames/gameCard/matchupStrip`; `renderPlays/topScorers/shortPlay/renderAllPlaysInto/fieldViz/bigPlay/involved`; `loadInjuries/updatesList/renderUpdates`; `renderFantasy/h2h/prow/statLine`; `openMatchup/renderModal`; `openProfile/renderProfile`; `openGame/renderDetail`; `syncTabs` sets the active tab and the phone large title.
 
 ## Testing
+As of Nov 28 2026 the cloud sandbox's network blocks ESPN and Sleeper entirely (proxy 403), so curl can't feed the page either. Instead, load the page with all non-file requests aborted, then inject mock state into `S` (players, `sleeper.data` league/rosters/users/matchups, `statsById`/`projById`, `games`, `plays`) via `page.evaluate` and call `render()`; mock games need `period`/`clockSec` or live projections show NaN. If network access is restored, the curl approach below still applies.
 Headless Chromium can't reach the APIs directly in the cloud sandbox; use Playwright with a `page.route` handler that fulfils ESPN/Sleeper requests via `curl` (default curl user agent — `-A Mozilla` makes ESPN return HTML), abort `espncdn`/`sleepercdn` image hosts, and seed `localStorage.slp_user`. Run the JS through `node --check` after edits; screenshot desktop (1400 px) and iPhone 14 in both color schemes.
 
 ## Persistence (localStorage)
