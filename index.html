@@ -903,6 +903,16 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .tops{max-height:none!important;overflow:visible!important}
 .tops-list{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .tops-list::-webkit-scrollbar{display:none}
+
+/* touch screens: no sticky hover highlight — show feedback only while pressed (desktop keeps hover) */
+@media (hover:none){
+  .bp:hover,.ms:hover,.am[data-mu]:hover,.ui[data-g]:hover,.g:hover,.usr:hover{background:var(--mod)}
+  .hp[data-prof]:hover,.tsr[data-prof]:hover,.lb tr[data-prof]:hover td,.bx tr[data-prof]:hover td,table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:transparent}
+  .tbtn:hover{background:rgba(255,255,255,.1)}
+  .x:hover{background:var(--surf3)}
+  .bp:active,.ms:active,.am[data-mu]:active,.ui[data-g]:active{background:rgba(30,35,55,.6)}
+  .hp[data-prof]:active,.tsr[data-prof]:active,.lb tr[data-prof]:active td,.bx tr[data-prof]:active td,.ir:active,.dv[data-prof]:active{background:rgba(255,255,255,.05)}
+}
 </style>
 </head>
 <body>
@@ -938,7 +948,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-222555'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-222712'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
