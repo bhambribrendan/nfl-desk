@@ -4,12 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NFL Desk">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="theme-color" content="#071330">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 180 180%27%3E%3Crect width=%27180%27 height=%27180%27 rx=%2740%27 fill=%27%235856D6%27/%3E%3Cellipse cx=%2790%27 cy=%2790%27 rx=%2758%27 ry=%2738%27 transform=%27rotate(-35 90 90)%27 fill=%27%23fff%27/%3E%3Cpath d=%27M62 108l56-36M74 92l6 9M86 84l6 9M98 76l6 9%27 stroke=%27%235856D6%27 stroke-width=%276%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3C/svg%3E">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>NFL Sunday Desk</title>
 <style>
 /* ============================================================
@@ -49,7 +48,6 @@
   --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
   --tt:none; --ls:0; --track:0; --disp-w:700;
 }
-@media (prefers-color-scheme:dark){
   :root{
     --bg:#000000; --card:#1C1C1E; --surf2:#2C2C2E; --surf3:rgba(120,120,128,.30); --surf4:rgba(120,120,128,.44);
     --ink:#FFFFFF; --ink2:rgba(235,235,245,.72); --mute:rgba(235,235,245,.62); --mute2:rgba(235,235,245,.42);
@@ -63,7 +61,6 @@
     --inv:#FFFFFF; --inv-fg:#000000;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.45);
   }
-}
 @media (max-width:700px){
   :root{ --t-large:34px; --t-title1:28px; --t-title2:22px; --t-title3:20px; --t-head:17px; --t-body:17px; --t-call:16px; --t-sub:15px; --t-foot:13px; --t-cap:12px; --ctl:44px; --ctl-sm:36px; --gutter:16px; --r:12px; --r-lg:16px; }
 }
@@ -152,7 +149,6 @@ label.chk input{accent-color:var(--accent);width:16px;height:16px;margin:0}
 /* ---------- game card ---------- */
 .g{background:var(--card);border-radius:var(--r-lg);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:background .12s}
 .g:hover{background:var(--surf2)}
-@media (prefers-color-scheme:dark){.g:hover{background:#242426}}
 .g .hd{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 4px;font-size:var(--t-foot);color:var(--mute)}
 .g .hd b{font-size:var(--t-foot);font-weight:600;color:var(--mute);display:inline-flex;align-items:center;gap:8px}
 .g.live .hd b{color:var(--red-tx)}
@@ -207,7 +203,6 @@ label.chk input{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .bp{position:relative;background:var(--card);border-radius:var(--r-lg);padding:12px 16px 14px 18px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
 .bp::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--line)}
 .bp:hover{background:var(--surf2)}
-@media (prefers-color-scheme:dark){.bp:hover{background:#242426}}
 .bp.TD::before,.bp.SAFETY::before,.bp.RZ::before{background:var(--red)}.bp.FG::before{background:var(--orange)}.bp.TO::before{background:var(--purple)}.bp.BIG::before{background:var(--blue)}.bp.INJ::before{background:var(--inv)}
 .bp .gm{display:flex;align-items:center;gap:8px;font-size:var(--t-foot);font-weight:600;color:var(--ink2)}
 .bp .gm .lg{display:flex;gap:2px;align-items:center}
@@ -466,27 +461,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
   html,body{overflow-x:hidden;max-width:100%}
   .chip{max-width:100%;white-space:normal;line-height:1.3}
   .filt .grp button{min-width:0;overflow:hidden;text-overflow:ellipsis}
-  /* large-title header */
-  .top{position:sticky;top:0;display:grid;grid-template-columns:1fr auto;grid-template-areas:"vt status" "brand brand";align-items:end;gap:2px 10px;padding:calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;min-height:0;border-bottom:0;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
-  .vt{display:block;grid-area:vt;margin:0;font-size:var(--t-large);font-weight:700;letter-spacing:-.02em;line-height:1.1}
-  .brand{grid-area:brand;font-size:var(--t-sub);font-weight:400;color:var(--mute)}
-  .brand small{font-size:var(--t-sub)}
-  .status{grid-area:status;gap:8px;align-self:center;font-size:var(--t-foot)}
-  .status .upd{display:none}
-  .status label.chk{font-size:var(--t-foot)}
-  #refresh{width:44px;height:44px;padding:0;border-radius:50%;background:var(--surf3)!important;color:var(--accent-tx)!important}
-  #refresh .ric{display:block}#refresh .rl{display:none}
-  .status{gap:4px}
-  .status label.chk{min-height:44px;padding:0 6px}
-  /* tab bar */
-  .tabs{position:fixed;left:0;right:0;bottom:0;width:100%;justify-self:stretch;z-index:25;display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:color-mix(in srgb,var(--card) 85%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line2);border-radius:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-  .tabs button{height:49px;padding:0;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:500;color:var(--mute);background:none;box-shadow:none}
-  .tabs button.on{color:var(--accent-tx);background:none;box-shadow:none;font-weight:600}
-  .tabs button .ic{display:block;width:26px;height:26px}
-  .tabs button .ic svg{width:26px;height:26px;display:block}
-  .tabs button .lb{display:block}
-  .tabs button .cnt{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:17px;height:17px;line-height:17px;font-size:10.5px;box-shadow:0 0 0 2px var(--card)}
-  .wrap{padding:6px var(--gutter) calc(96px + env(safe-area-inset-bottom))}
+  .wrap{padding:4px var(--gutter) calc(40px + env(safe-area-inset-bottom))}
   .sect{margin:20px 0 8px;font-size:var(--t-title3)}
   /* segmented + chips sized for touch */
   .filt{gap:8px;margin-bottom:10px}
@@ -585,31 +560,172 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
   .ui .ttl{font-size:var(--t-head)}
   .ui .ub{font-size:var(--t-sub)}
 }
+
+/* =====================================================================
+   Sports skin — dark only, context gradient, glass modules, menu pill
+   ===================================================================== */
+@property --c1{syntax:'<color>';inherits:true;initial-value:#1b4596}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#0a1a3d}
+:root{
+  color-scheme:dark;
+  --spring:linear(0,.036,.125,.244,.375,.506,.629,.736,.827,.9,.956,.998,1.026,1.043,1.052,1.054,1.052,1.048,1.041,1.034,1.027,1.02,1.014,1.009,1.005,1.002,1,.999,.998,.997,.997,.997,.997,.998,.998,.999,.999,.999,.999,1,1);
+  --bg:#04060c; --card:rgba(16,20,34,.46); --mod:rgba(16,20,34,.46); --mod-bd:rgba(255,255,255,.08);
+  --surf2:rgba(255,255,255,.05); --surf3:rgba(255,255,255,.09); --surf4:rgba(255,255,255,.15);
+  --line:rgba(255,255,255,.14); --line2:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.24);
+  --ink:#fff; --ink2:rgba(235,235,245,.80); --mute:rgba(235,235,245,.60); --mute2:rgba(235,235,245,.42);
+  --accent:#0A84FF; --accent-h:#409CFF; --accent-tx:#fff; --accent-soft:rgba(255,255,255,.18);
+  --r-lg:22px; --r-sheet:30px; --shadow:0 20px 50px rgba(0,0,0,.45);
+}
+@media (max-width:700px){ :root{ --r-lg:22px; } }
+html{background:#04060c}
+html body{background:transparent;min-height:100vh;min-height:100dvh;--c1:#1b4596;--c2:#0a1a3d;transition:--c1 .9s ease,--c2 .9s ease}
+body[data-ctx=plays]{--c1:#4a2b9c;--c2:#170d3b}
+body[data-ctx=fantasy]{--c1:#0d6b57;--c2:#052620}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(130% 60% at 15% -5%,var(--c1) 0%,transparent 65%),radial-gradient(90% 50% at 100% 10%,color-mix(in srgb,var(--c1) 55%,transparent) 0%,transparent 60%),linear-gradient(180deg,var(--c2) 0%,#04060c 80%)}
+
+/* header: large title + menu pill */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;min-height:0;border:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background .25s,box-shadow .25s;max-width:1200px;margin:0 auto}
+body.scrolled .top{background:color-mix(in srgb,var(--c2) 55%,transparent);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:0 .5px 0 var(--line2)}
+.tt{display:flex;align-items:baseline;gap:10px;min-width:0}
+.top .vt{display:block;margin:0;font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+.tt small{color:var(--mute);font-size:var(--t-foot);font-weight:500;white-space:nowrap}
+.mp{position:relative;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.25),0 0 0 .5px rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:600;transition:transform .35s var(--spring),opacity .2s}
+.mp .ic,.mp .ic svg{width:20px;height:20px;display:block}
+.mp:active{transform:scale(.94)}
+.mp .mpd{display:none;position:absolute;top:4px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--c2)}
+.mp.new .mpd{display:block}
+body.menu-open .mp{opacity:0;transform:scale(.9)}
+.scrim{position:fixed;inset:0;z-index:40;display:none;background:rgba(0,0,0,.18)}
+.scrim.on{display:block}
+.mn{position:fixed;z-index:41;top:calc(8px + env(safe-area-inset-top));right:max(var(--gutter),calc((100vw - 1200px)/2 + var(--gutter)));width:268px;max-height:calc(100dvh - 24px);overflow:auto;padding:8px;border-radius:28px;
+  background:rgba(40,44,62,.62);-webkit-backdrop-filter:blur(36px) saturate(190%);backdrop-filter:blur(36px) saturate(190%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.28),0 0 0 .5px rgba(255,255,255,.1),0 24px 60px rgba(0,0,0,.5);
+  transform-origin:calc(100% - 50px) 20px;transform:scale(.22);opacity:0;pointer-events:none;transition:transform .55s var(--spring),opacity .18s ease}
+.mn.on{transform:none;opacity:1;pointer-events:auto}
+.mn>*{transition:opacity .25s ease .08s;opacity:0}.mn.on>*{opacity:1}
+.mn .tabs{display:flex;flex-direction:column;gap:2px;background:none;padding:0;border-radius:0;position:static;width:100%;box-sizing:border-box}
+.mn .tabs button,.mn .mlg button{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:48px;height:auto;padding:6px 14px;border:0;border-radius:18px;background:none;box-shadow:none;color:#fff;font-size:17px;font-weight:500;text-align:left}
+.mn .tabs button.on,.mn .mlg button.on{background:rgba(255,255,255,.13);font-weight:600}
+.mn .tabs button:active,.mn .mlg button:active{background:rgba(255,255,255,.2)}
+.mn .tabs button .ic,.mn .mlg button .ic{display:flex;width:24px;height:24px;flex:none;align-items:center;justify-content:center}
+.mn .ic svg{width:22px;height:22px;display:block}
+.mn .ic img{width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--surf3)}
+.mn .tabs button .lb,.mn .mlg button .lb{display:block;text-align:left;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn .lb small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.mn .tabs .cnt{position:static;margin-left:auto;min-width:22px;height:22px;line-height:22px;padding:0 7px;border-radius:11px;background:var(--red);color:#fff;font-size:12px;font-weight:700;text-align:center;box-shadow:none}
+.mn .tabs .cnt:empty{display:none}
+.msep{height:.5px;background:var(--line);margin:6px 12px}
+.mft{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 6px 4px 14px;border-top:.5px solid var(--line);font-size:12px;color:var(--mute)}
+.mft .upd{flex:1;min-width:0;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mft label.chk{color:#fff;font-size:13px;min-height:44px}
+.mn #refresh.mrf{background:rgba(255,255,255,.12)!important;color:#fff!important}
+.mn #refresh.mrf .ric{display:block}
+.mrf{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mrf svg{width:20px;height:20px}
+.status,.spacer{display:none}
+
+/* layout */
+.wrap{max-width:1200px}
+.sect{margin:26px 4px 10px;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.sect span{color:var(--mute);font-weight:500}
+.empty{color:var(--mute)}
+.note{color:var(--mute)}
+
+/* modules (glass cards). Content cards skip backdrop blur: over a smooth gradient it looks the same and scrolls faster */
+.mod,.ms,.bp,.tops,.setting,.h2h,.am,table.bx,table.lb,table.glog,.recap,.phd,.rzc,.side{background:var(--mod);border-radius:var(--r-lg);box-shadow:inset 0 .5px 0 rgba(255,255,255,.10),0 0 0 .5px var(--mod-bd)}
+.mod{overflow:hidden;margin-bottom:14px}
+.bp:hover,.ms:hover,.am[data-mu]:hover,.ui[data-g]:hover{background:rgba(30,35,55,.55)}
+
+/* segmented controls + chips on glass */
+.grp,.filt .grp,.uctl .grp,.ptabs .grp,.tops-hd .sk,.mseg{background:rgba(255,255,255,.08);border-radius:12px;padding:3px}
+.grp button,.filt .grp button,.uctl .grp button,.ptabs .grp button,.tops-hd .sk button,.mseg button{color:var(--ink2);border-radius:9px}
+.grp button.on,.filt .grp button.on,.uctl .grp button.on,.ptabs .grp button.on,.tops-hd .sk button.on,.mseg button.on{background:rgba(255,255,255,.2);color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.filt>button,.lgtabs button,.lb-ctl .tbtn.ghost{background:rgba(255,255,255,.08)!important;border:0!important;color:var(--ink2)!important;box-shadow:none}
+.filt>button.on,.lgtabs button.on,.lb-ctl .tbtn.ghost.on{background:rgba(255,255,255,.22)!important;color:#fff!important;font-weight:600}
+.tbtn{background:rgba(255,255,255,.1);color:#fff}
+#slpgo{background:rgba(255,255,255,.2)!important;color:#fff!important;border-radius:999px}
+.bench-tg{color:#fff;font-weight:600}
+.uctl input[type=text],.uctl select,.setting input,.lb-ctl input{background:rgba(255,255,255,.1)}
+
+/* games list */
+.seg3{display:flex;width:100%;max-width:760px;margin:6px auto 14px}
+.seg3 button{flex:1;height:36px;font-size:15px;font-weight:600}
+.seg3 button span{color:var(--mute);font-weight:500;margin-left:2px}
+.seg3 button.on span{color:var(--ink2)}
+.gl{max-width:760px;margin-left:auto;margin-right:auto}
+.gdh{text-align:center;font-size:13px;font-weight:600;color:var(--ink2);padding:12px 0 4px}
+.gr{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(96px,auto) minmax(0,1fr) 76px;align-items:center;padding:12px 10px;border-top:.5px solid var(--line2);cursor:pointer;transition:background .15s}
+.gdh+.gr{border-top:0}
+.gr:active{background:rgba(255,255,255,.05)}
+.gt{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.gt img{width:40px;height:40px;object-fit:contain}
+.gt span{font-size:12px;font-weight:500;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.gs{position:relative;display:flex;align-items:center;justify-content:center;gap:6px}
+.gs small{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.gs b{font-family:var(--f-round);font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.gs.lose b{color:var(--mute)}
+.gt.pz span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:2px}
+.gc{text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.gc b{font-size:16px;font-weight:700;letter-spacing:-.01em;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.gc small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.gr.live .gc b{color:#fff}
+.gc .ld{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(255,69,58,.25)}
+.gr.rz .gc small{color:var(--red-tx);font-weight:600}
+.gx{grid-column:1/-1;display:flex;justify-content:center;padding-top:10px}
+.gx .mine{padding:0;justify-content:center}
+
+/* my-matchup strip on Games */
+.strip{margin-bottom:4px}
+.ms .row.me .tn{color:#fff}
+
+/* injury news (Fantasy) */
+.inj{max-width:1180px;margin-left:auto;margin-right:auto}
+.ir{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:.5px solid var(--line2);cursor:pointer}
+.ir:first-child{border-top:0}
+.ir img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--surf3);flex:none}
+.ir>div{flex:1;min-width:0}
+.ir b{display:block;font-size:16px;font-weight:600}
+.ir small{display:block;font-size:13px;color:var(--mute);margin-top:2px;line-height:1.35}
+.ir .ago{font-size:12px;color:var(--mute);flex:none}
+.irh{padding:14px 16px 6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);border-top:.5px solid var(--line2)}
+.st{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;flex:none}
+.st.bad{background:var(--red-soft);color:var(--red-tx)}.st.warn{background:var(--orange-soft);color:var(--orange-tx)}
+
+/* sheets on dark */
+.dr,.mbox{background:#0b0f1c}
+.dr .dh,.subt,.mhd{background:rgba(255,255,255,.04)}
+
+@media (max-width:700px){
+  .top .vt{font-size:30px}
+  .tt{flex-direction:column;align-items:flex-start;gap:0}
+  .gr{grid-template-columns:64px minmax(0,1fr) minmax(92px,auto) minmax(0,1fr) 64px;padding:12px 6px}
+  .gt img{width:38px;height:38px}
+  .gs b{font-size:28px}
+  .ms{background:var(--mod)}
+}
 </style>
 </head>
 <body>
 
 <header class="top">
-  <h1 class="vt" id="vt">Games</h1>
-  <div class="brand"><span class="app">NFL Sunday Desk</span> <small id="wk"></small></div>
-  <nav class="tabs" role="tablist" aria-label="Sections">
+  <div class="tt"><h1 class="vt">Sunday Desk</h1><small id="wk"></small></div>
+  <button class="mp" id="mp" aria-haspopup="menu" aria-expanded="false" aria-controls="mn"><span class="ic" id="mpic"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><ellipse cx="12" cy="12" rx="10.5" ry="6.6" fill="currentColor"/><path d="M6 12h12" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/><path d="M9 10.4v3.2M11 10.4v3.2M13 10.4v3.2M15 10.4v3.2" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/></g></svg></span><span id="mpl">Games</span><i class="mpd" aria-hidden="true"></i></button>
+</header>
+<div class="scrim" id="scrim"></div>
+<nav class="mn" id="mn" aria-label="Sections">
+  <div class="tabs" role="tablist">
     <button data-v="games" class="on" role="tab"><span class="ic"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><ellipse cx="12" cy="12" rx="10.5" ry="6.6" fill="currentColor"/><path d="M6 12h12" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/><path d="M9 10.4v3.2M11 10.4v3.2M13 10.4v3.2M15 10.4v3.2" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/></g></svg></span><span class="lb">Games</span></button>
     <button data-v="plays" role="tab"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg></span><span class="lb">Plays</span><span class="cnt" id="cnt-plays"></span></button>
     <button data-v="fantasy" role="tab"><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8L12 2.5z"/></svg></span><span class="lb">Fantasy</span></button>
-    <button data-v="updates" role="tab"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="lb">Updates</span><span class="cnt" id="cnt-upd"></span></button>
-  </nav>
-  <div class="status">
-    <span class="upd"><i class="dot" id="dot"></i><span id="upd">Loading…</span></span>
-    <label class="chk" title="Games every 6s, fantasy every 30s"><input type="checkbox" id="auto" checked> Auto</label>
-    <button class="tbtn" id="refresh" aria-label="Refresh"><svg class="ric" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="rl">Refresh</span></button>
   </div>
-</header>
+  <div class="mlg" id="mlg"></div>
+  <div class="mft"><span class="upd"><i class="dot" id="dot"></i><span id="upd">Loading…</span></span><label class="chk" title="Games every 6s, fantasy every 30s"><input type="checkbox" id="auto" checked> Auto</label><button class="mrf" id="refresh" aria-label="Refresh now"><svg class="ric" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
+</nav>
 
 <main class="wrap">
   <section class="view on" id="v-games"><div class="empty">Loading today's games…</div></section>
   <section class="view" id="v-plays"></section>
   <section class="view" id="v-fantasy"><div class="empty">Loading Sleeper leagues…</div></section>
-  <section class="view" id="v-updates"></section>
 </main>
 
 <div class="ov" id="ov"></div>
@@ -906,8 +1022,9 @@ function render(){
   $('#wk').textContent=S.weekLabel||'';
 
   $('#cnt-plays').textContent=S.plays.filter(p=>!S.seen.has(p.id)).length||'';
-  if(S.view!=='updates'){ try{ $('#cnt-upd').textContent=updatesList().filter(x=>x.t>S.upd.seenAt).length||''; }catch(e){} }
-  keepScroll(()=>{ if(S.view==='games') renderGames(); else if(S.view==='plays') renderPlays(); else if(S.view==='updates') renderUpdates(); else renderFantasy(); });
+  $('#mp').classList.toggle('new',!!$('#cnt-plays').textContent&&S.view!=='plays');
+  renderMenuLeagues();
+  keepScroll(()=>{ if(S.view==='games') renderGames(); else if(S.view==='plays') renderPlays(); else renderFantasy(); });
   if(S.openGame) renderDetail();
   if(S.openMu) renderModal();
   if(S.prof.open&&S.prof.season===S.sleeper.season){ loadProfile(S.prof.open,S.prof.season).then(renderProfile).catch(()=>{}); }
@@ -920,26 +1037,26 @@ function matchupStrip(){
     <div class="row"><img src="${avatarOf(m.d,m.or)}" alt="" ${IMGERR}><span class="tn">${esc(m.opName)}</span><span class="sc num">${(m.om?.points||0).toFixed(1)}</span><span class="pj num ${!lead?'up':''}">${m.opProj.toFixed(1)}</span></div>
     <div class="lg">score · live proj</div></div>`}).join('')}</div>`;
 }
+const logoD=t=>String(t.logo||'').replace('/500/','/500-dark/');
+function gameSeg(){ const n=k=>S.games.filter(g=>g.state===k).length; if(S.gseg&&n(S.gseg)) return S.gseg; return n('in')?'in':n('pre')?'pre':'post'; }
 function renderGames(){
-  const groups=[['Live',S.games.filter(g=>g.state==='in')],['Upcoming',S.games.filter(g=>g.state==='pre')],['Final',S.games.filter(g=>g.state==='post')]];
-  let h='';
-  for(const [name,list] of groups){ if(!list.length) continue;
-    h+=`<div class="sect">${name} <span>${list.length} game${list.length>1?'s':''}</span></div><div class="grid">${list.map(gameCard).join('')}</div>`; }
-  put($('#v-games'),matchupStrip()+(h||'<div class="empty">No games on today\'s scoreboard.</div>'));
+  const seg=gameSeg(), cnt=k=>S.games.filter(g=>g.state===k).length;
+  let h=matchupStrip();
+  h+=`<div class="seg3 grp">${[['post','Final'],['in','Live'],['pre','Upcoming']].map(([k,l])=>`<button data-gs="${k}" class="${seg===k?'on':''}">${l}${cnt(k)?` <span>${cnt(k)}</span>`:''}</button>`).join('')}</div>`;
+  const list=S.games.filter(g=>g.state===seg).sort((a,b)=>seg==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
+  const days={}; list.forEach(g=>{ const k=new Date(g.date).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}); (days[k]=days[k]||[]).push(g); });
+  h+=Object.keys(days).length?Object.entries(days).map(([d,gs])=>`<section class="mod gl"><div class="gdh">${esc(d)}</div>${gs.map(gameRow).join('')}</section>`).join(''):`<div class="mod"><div class="empty">${S.games.length?'No games here right now.':'Loading this week’s games…'}</div></div>`;
+  put($('#v-games'),h);
+  document.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{ S.gseg=b.dataset.gs; renderGames(); });
 }
-function gameCard(g){
-  const q=Math.max(4,g.home.ls.length,g.away.ls.length);
-  const sm=S.summaries[g.id];
-  const wp=g.sit.homeWP??sm?.wp;
-  const row=(t,other)=>`<div class="trow ${g.state==='post'&&t.score<other.score?'lose':''}" style="--q:${q}"><img src="${t.logo}" alt="" ${IMGERR}><div class="nm"><b>${t.name}</b><i>${t.rec}</i>${g.state==='in'&&g.sit.possId===t.id?'<span class="pos" title="Possession"></span>':''}</div>${Array.from({length:q},(_,i)=>`<span class="q num ${g.state==='in'&&i+1===g.period?'cur':''}">${t.ls[i]??(i<4?'–':'')}</span>`).join('')}<span class="t num">${g.state==='pre'?'':t.score}</span></div>`;
-  const hd = g.state==='in'?`<b>${g.detail}</b>${g.sit.rz?'<span class="rz">Red zone</span>':''}`:g.state==='post'?`<b>${g.detail}</b>`:`<b>${new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</b>`;
-  let sit='';
-  if(g.state==='in') sit=`<div class="sit">${g.sit.down?`<b>${esc(g.sit.down)}</b> at ${esc(g.sit.pos)}`:''}${g.sit.last?`<span class="lp">${esc(g.sit.last)}</span>`:''}</div>`;
-  else if(g.state==='pre'&&g.odds) sit=`<div class="sit">${esc(g.odds)}</div>`;
-  const ld=g.leaders.length?`<div class="ldrs">${g.leaders.slice(0,3).map(l=>{const tm=l.team===g.home.id?g.home.abbr:l.team===g.away.id?g.away.abbr:null; const k=l.who&&S.sleeper.players?ownKind(resolveNm(l.who,tm?[tm]:[g.home.abbr,g.away.abbr],['QB','RB','WR','TE','K'])):''; return `<div class="ld">${l.head?`<img class="${oImg(k)}" src="${l.head}" alt="" ${IMGERR}>`:''}<div><small>${l.k}</small><b class="${oNm(k)}">${esc(l.who||'')}</b> ${esc(l.v||'')}</div></div>`}).join('')}</div>`:'';
-  return `<article class="g ${g.state==='in'?'live':''}" tabindex="0" data-g="${g.id}"><div class="hd">${hd}<span class="tv">${esc(g.tv)}</span></div><div class="teams">${row(g.away,g.home)}${row(g.home,g.away)}</div>${wp!=null&&g.state!=='pre'?`<div class="wp" title="Win probability ${g.away.abbr} ${Math.round((1-wp)*100)}% · ${g.home.abbr} ${Math.round(wp*100)}%"><i style="width:${(1-wp)*100}%;background:${g.away.color}"></i><i style="flex:1;background:${g.home.color}"></i></div>`:''}${sit}${ld}${myChips(g)}</article>`;
+function gameRow(g){
+  const pre=g.state==='pre', live=g.state==='in', fin=g.state==='post';
+  const side=(t,o,cls)=>{ const poss=live&&g.sit.possId===t.id; const lg=`<div class="gt ${cls} ${poss?'pz':''}"><img src="${logoD(t)}" alt="" ${IMGERR}><span>${esc(t.name)}</span></div>`, sc=`<div class="gs ${cls} ${fin&&t.score<o.score?'lose':''}">${pre?`<small>${esc(t.rec)}</small>`:`<b class="num">${t.score}</b>`}</div>`; return cls==='sa'?lg+sc:sc+lg; };
+  const top=pre?new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):esc(g.detail);
+  const sub=pre?esc(g.odds||g.tv||''):live?(g.sit.down?`${esc(g.sit.down)}${g.sit.pos?' · '+esc(g.sit.pos):''}`:esc(g.tv||'')):'';
+  const chips=myChips(g);
+  return `<div class="gr ${live?'live':''} ${live&&g.sit.rz?'rz':''}" data-g="${g.id}" tabindex="0">${side(g.away,g.home,'sa')}<div class="gc"><b>${live?'<i class="ld"></i>':''}${top}</b>${sub?`<small>${sub}</small>`:''}</div>${side(g.home,g.away,'sh')}${chips?`<div class="gx">${chips}</div>`:''}</div>`;
 }
-
 /* ---------------- render: big plays ---------------- */
 const TAGN={TD:'Touchdown',FG:'Field goal',TO:'Turnover',BIG:'20+ yards',INJ:'Injury',RZ:'Red zone',SAFETY:'Safety'};
 S.pmode=localStorage.getItem('pmode')||'big'; S.pmine=false;
@@ -1023,39 +1140,8 @@ function renderAllPlaysInto(head,topsY){
   const m=$('#apmore'); if(m) m.onclick=()=>{ S.ap.limit+=60; renderPlays(); };
   S.plays.forEach(p=>S.seen.add(p.id)); $('#cnt-plays').textContent='';
 }
-/* ---------------- updates feed ---------------- */
-function updatesList(){
-  const sl=S.sleeper, items=[];
-  // 1) in-game injuries from play-by-play
-  for(const g of S.games){ const sm=S.summaries[g.id]; if(!sm) continue; for(const p of sm.plays){ if(!/injur/i.test(p.text||'')) continue; const ret=p.text.match(/([A-Z]{2,3})-([A-Z]\.[\w'.-]+) has returned/); const m=p.text.match(/([A-Z]{2,3})-([A-Z]\.[\w'.-]+) was injured/)||p.text.match(/([A-Z]{2,3})-([A-Z]\.[\w'.-]+)[^.]*injur/i); const hit=ret&&!m?ret:m; const who=hit?hit[2]:'', tm=hit?hit[1]:(p.driveTeam||''); const mine=involvedIds(p.text); const back=!!ret&&!m;
-    items.push({t:Date.parse(p.wallclock||p.modified||0)||0,kind:back?'inj-back':'inj-play',title:back?`${who||'Player'}${tm?' ('+tm+')':''} back in the game`:`${who||'Player'}${tm?' ('+tm+')':''} injured during the play`,body:shortPlay(p.text,['INJ']),g,clock:`${p.clock?.displayValue||''} ${ord(p.period?.number)}`,mine,id:'p'+p.id}); } }
-  // 2) injury-report changes (status moves, new notes)
-  for(const r of S.upd.injLog){ const ids=idsByName(r.name); const mine=ids.filter(id=>sl.mine?.[id]); const opp=ids.filter(id=>sl.opp?.[id]);
-    items.push({t:r.t,kind:r.kind==='status'?'inj-status':'inj-note',title:r.kind==='status'?`${r.name} (${r.pos||''}${r.team?' · '+r.team:''}) ${r.from?r.from+' → ':''}${r.to}${r.type?' – '+r.type:''}`:`${r.name} (${r.pos||''}${r.team?' · '+r.team:''}) · ${r.to}${r.type?' – '+r.type:''}`,body:(r.ret?`Est. return ${new Date(r.ret+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'})}. `:'')+(r.note||''),mine,opp,id:'i'+r.t+r.name}); }
-  // 3) my-player events from the big-play feed (TD, 20+, turnover)
-  for(const p of S.plays){ const mine=involvedIds(p.full||p.text); const oppIds=involvedOpp(p.full||p.text); if(!mine.length&&!oppIds.length) continue; if(!p.tags.some(t=>['TD','BIG','TO','SAFETY'].includes(t))) continue;
-    const who=(mine.length?mine:oppIds).map(id=>pname(id)).join(', ');
-    items.push({t:Date.parse(p.wall)||0,kind:mine.length?'my-play':'opp-play',tags:p.tags,title:`${who}${p.yd?` · ${p.yd} yds`:''}`,body:p.text,g:p.g,clock:`${p.clock||''} ${ord(p.period)}`,mine,opp:oppIds,play:p,id:'m'+p.id}); }
-  items.sort((a,b)=>b.t-a.t);
-  return items;
-}
 function involvedOpp(text){ const sl=S.sleeper; if(!sl.opp) return []; text=String(text||''); const out=[]; for(const id of Object.keys(sl.opp)){ if(sl.mine?.[id]) continue; const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const parts=p.name.split(' '); const last=parts.slice(1).join(' ').replace(/ (Jr\.|Sr\.|II|III|IV)$/,''); if(new RegExp(`\\b${parts[0][0]}\\.${last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`).test(text)) out.push(id); } return out; }
 function idsByName(name){ const k=normName(name); const sl=S.sleeper; const out=[]; for(const [id,p] of Object.entries(sl.players||{})) if(normName(p.name)===k) out.push(id); return out; }
-function renderUpdates(){
-  const sl=S.sleeper; const all=updatesList();
-  const list=all.filter(x=>!S.upd.mine||x.mine?.length);
-  // current status of my starters (anything not Active on the report)
-  const flat=S.ctx.injFlat||{}; const mineNow=[];
-  for(const id of Object.keys(sl.mine||{})){ const p=sl.players[id]; if(!p) continue; const r=Object.values(flat).find(x=>normName(x.name)===normName(p.name)&&x.status!=='Active'); if(r) mineNow.push({id,p,r}); }
-  let h=`<div class="filt pmode"><span class="grp"><button data-um="0" class="${!S.upd.mine?'on':''}">Everything</button><button data-um="1" class="${S.upd.mine?'on':''}">★ My players</button></span><span class="note" style="margin:0 0 0 8px">Injuries from the play-by-play and ESPN's report (status changes are logged as they happen), plus scores, 20+ yard plays and turnovers by your starters (★ My players) and your opponents' starters (Everything only).</span></div>`;
-  if(mineNow.length) h+=`<div class="sect">Your starters on the injury report</div><div class="ustat">${mineNow.map(({id,p,r})=>`<div class="usr" data-prof="${id}"><img class="o-me" src="${thumb(id,p.pos)}" alt="" ${IMGERR}><div><b class="n-me">${esc(p.name)} <span class="st ${/Out|Reserve|Doubtful/.test(r.status)?'bad':'warn'}">${esc(r.status)}</span></b><small>${p.pos} · ${p.team}${r.type?' · '+esc(r.type):''}${r.ret?' · est. '+new Date(r.ret+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):''} · ${esc(sl.mine[id].join(', '))}</small>${r.note?`<small class="nt">${esc(r.note)}</small>`:''}</div></div>`).join('')}</div>`;
-  const KN={'inj-play':'Injury on the field','inj-back':'Returned to the game','inj-status':'Injury report','inj-note':'Injury update','my-play':'Your player','opp-play':"Opponent's player"};
-  const chips=x=>x.play?playChips(x.play):[...(x.mine||[]).map(id=>`<span class="chip me"><img src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>${esc(pname(id))}</span>`),...(x.opp||[]).map(id=>`<span class="chip opp"><img src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>${esc(pname(id))}</span>`)].join('');
-  h+=`<div class="sect">Feed <span>${list.length} item${list.length===1?'':'s'}</span></div><div class="ufeed">${list.length?list.slice(0,150).map(x=>`<div class="ui ${x.kind} ${x.t>S.upd.seenAt?'fresh':''}" ${x.g?`data-g="${x.g.id}"`:''}><div class="uh"><span class="uk">${KN[x.kind]}</span><span class="ut">${x.t?new Date(x.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}${x.g?` · ${x.g.away.abbr} @ ${x.g.home.abbr} · ${esc(x.clock||'')}`:''}</span></div>${x.tags?`<div class="tgs">${x.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<b class="ttl">${esc(x.title)}</b><div class="ub">${esc(x.body||'')}</div>${chips(x)?`<div class="who">${chips(x)}</div>`:''}</div>`).join(''):'<div class="empty">Nothing yet. Injuries and your players’ big plays show up here as they happen.</div>'}</div>`;
-  $('#v-updates').innerHTML=h;
-  document.querySelectorAll('[data-um]').forEach(b=>b.onclick=()=>{ S.upd.mine=b.dataset.um==='1'; renderUpdates(); });
-  S.upd.seenAt=Date.now(); localStorage.setItem('updSeen',S.upd.seenAt); $('#cnt-upd').textContent='';
-}
 function yardsToGoal(d){ const p=d.plays?.at(-1); return p?.end?.yardsToEndzone??100; }
 function bigPlay(p){
   const main=p.tags[0]; const who=playChips(p);
@@ -1136,6 +1222,7 @@ function renderFantasy(){
     const or=om&&d.rosters.find(r=>r.roster_id===om.roster_id);
     if(my&&mm) h+=or?h2h(d,my,mm,or,om):`<div class="side"><div class="empty">Bye week</div></div>`;
     else h+='<div class="empty">No matchup found for you in this league this week.</div>';
+    h+=injuryNews();
     // all matchups
     const pairs={}; d.matchups.forEach(m=>{(pairs[m.matchup_id]=pairs[m.matchup_id]||[]).push(m)});
     h+=`<div class="sect">All matchups <span>click one to open it</span></div><div class="allm">${Object.values(pairs).map(pr=>`<div class="am" data-mu="${pr[0].matchup_id}" tabindex="0">${pr.map(m=>{const r=d.rosters.find(x=>x.roster_id===m.roster_id);const me=r&&(r.owner_id===sl.user.user_id);return `<div class="${me?'me':''}"><img src="${avatarOf(d,r)}" alt="" ${IMGERR}><span>${esc(teamName(d,r))}</span><span><b class="num">${(m.points||0).toFixed(1)}</b> <small style="color:var(--mute)">proj ${matchupProj(m,scoreKey(d.league)).toFixed(1)}</small></span></div>`}).join('')}</div>`).join('')}</div>`;
@@ -1149,6 +1236,25 @@ function renderFantasy(){
   rows.sort((a,b)=>(b[S.lbSort]??-1)-(a[S.lbSort]??-1));
   h+=`<div style="overflow:auto"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?' ▾':''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
   put($('#v-fantasy'),h); wireFantasy();
+}
+function injuryNews(){
+  const sl=S.sleeper, flat=S.ctx.injFlat||{}; if(!sl.mine) return '';
+  const rows=[]; const ids=[...new Set([...Object.keys(sl.mine||{}),...Object.keys(sl.opp||{})])];
+  for(const id of ids){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const r=Object.values(flat).find(x=>normName(x.name)===normName(p.name)&&x.status&&x.status!=='Active'); if(r) rows.push({id,p,r,k:ownKind(id)}); }
+  rows.sort((a,b)=>(a.k==='me'?0:1)-(b.k==='me'?0:1));
+  const ev=[];
+  for(const r of S.upd.injLog){ const id=idsByName(r.name).find(i=>ownKind(i)); if(!id) continue;
+    ev.push({t:r.t,id,txt:r.kind==='status'?`${r.from?r.from+' → ':''}${r.to}${r.type?' · '+r.type:''}`:`${r.to}${r.type?' · '+r.type:''}${r.note?' — '+r.note:''}`}); }
+  for(const g of S.games){ const sm=S.summaries[g.id]; if(!sm) continue; for(const pl of sm.plays){ const t=String(pl.text||''); const re=/([A-Z]{2,4})-([A-Z][a-z]{0,2}\.\s?[A-Z][\w'’.-]+) (was injured|has returned)/g; let m;
+    while((m=re.exec(t))){ const id=resolveNm(m[2],[m[1]],['QB','RB','WR','TE','K']); if(!id||!ownKind(id)) continue; ev.push({t:Date.parse(pl.wallclock||pl.modified||0)||0,id,txt:(m[3]==='has returned'?'Back in the game':'Injured during the play')+` · ${g.away.abbr} @ ${g.home.abbr} · ${pl.clock?.displayValue||''} ${ord(pl.period?.number)}`,g:g.id}); } } }
+  ev.sort((a,b)=>b.t-a.t);
+  const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'now':m<60?m+'m':m<1440?Math.round(m/60)+'h':new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); };
+  const pic=(id,k)=>`<img class="${oImg(k)}" src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>`;
+  let h=`<div class="sect">Injury news <span>your starters and your opponents'</span></div><section class="mod inj">`;
+  if(!rows.length&&!ev.length) return h+`<div class="empty">Nothing on the injury report for your or your opponents' starters.</div></section>`;
+  h+=rows.map(({id,p,r,k})=>`<div class="ir" data-prof="${id}">${pic(id,k)}<div><b class="${oNm(k)}">${esc(p.name)}</b><small>${p.pos} · ${p.team}${r.type?' · '+esc(r.type):''}${r.ret?' · back '+new Date(r.ret+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'}):''}</small></div><span class="st ${/Out|Reserve|Doubtful|Suspen/.test(r.status)?'bad':'warn'}">${esc(r.status)}</span></div>`).join('');
+  if(ev.length) h+=`<div class="irh">Latest</div>`+ev.slice(0,12).map(x=>{const k=ownKind(x.id);return `<div class="ir" data-prof="${x.id}">${pic(x.id,k)}<div><b class="${oNm(k)}">${esc(pname(x.id))}</b><small>${esc(x.txt)}</small></div><span class="ago">${ago(x.t)}</span></div>`}).join('');
+  return h+'</section>';
 }
 function teamName(d,r){ if(!r) return '—'; const u=d.users.find(u=>u.user_id===r.owner_id); return u?.metadata?.team_name||u?.display_name||'Team '+r.roster_id; }
 function sideCard(d,r,m,me){
@@ -1347,14 +1453,21 @@ function renderDetail(){
 
 /* ---------------- events ---------------- */
 const VT={games:'Games',plays:'Plays',fantasy:'Fantasy',updates:'Updates'};
-function syncTabs(){ document.querySelectorAll('.tabs button').forEach(x=>{ const on=x.dataset.v===S.view; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); $('#vt').textContent=VT[S.view]||'Games'; }
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ S.view=b.dataset.v; syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); render(); });
+function syncTabs(){ document.querySelectorAll('.tabs button').forEach(x=>{ const on=x.dataset.v===S.view; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view));
+  $('#mpl').textContent=VT[S.view]||'Games'; const ic=document.querySelector(`.tabs button[data-v=${S.view}] .ic`); if(ic) $('#mpic').innerHTML=ic.innerHTML; setCtx(); }
+function setCtx(c){ document.body.dataset.ctx=c||S.view; }
+function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); }
+function renderMenuLeagues(){ const sl=S.sleeper; const el=$('#mlg'); if(!el) return;
+  put(el,(sl.leagues||[]).length?`<div class="msep"></div>${sl.leagues.map(l=>`<button data-lg="${l.league_id}" class="${S.view==='fantasy'&&l.league_id===sl.league?'on':''}"><span class="ic">${l.avatar?`<img src="https://sleepercdn.com/avatars/thumbs/${l.avatar}" alt="" ${IMGERR}>`:''}</span><span class="lb">${esc(l.name)}<small>${{pts_ppr:'PPR',pts_half_ppr:'½ PPR',pts_std:'Standard'}[scoreKey(l)]}</small></span></button>`).join('')}`:''); }
+$('#mp').onclick=()=>menu(); $('#scrim').onclick=()=>menu(false);
+window.addEventListener('scroll',()=>document.body.classList.toggle('scrolled',window.scrollY>6),{passive:true});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ menu(false); S.view=b.dataset.v; window.scrollTo(0,0); syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); render(); });
 document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]'); if(pf&&pf.dataset.prof){ e.stopPropagation(); openProfile(pf.dataset.prof); return; }
   const fa=e.target.closest('[data-fall]'); if(fa){ S.filters.clear(); renderPlays(); return; }
   const f=e.target.closest('[data-f]'); if(f){ S.filters.has(f.dataset.f)?S.filters.delete(f.dataset.f):S.filters.add(f.dataset.f); renderPlays(); return; }
   const g=e.target.closest('[data-g]'); if(g) return openGame(g.dataset.g);
-  const lg=e.target.closest('[data-lg]'); if(lg){ S.sleeper.league=lg.dataset.lg; localStorage.setItem('slp_league',lg.dataset.lg); document.querySelector('.tabs button[data-v=fantasy]').click(); } });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeGame(); closeModal(); } if(e.key==='Enter'&&e.target.classList?.contains('g')) openGame(e.target.dataset.g); });
+  const lg=e.target.closest('[data-lg]'); if(lg){ menu(false); S.sleeper.league=lg.dataset.lg; localStorage.setItem('slp_league',lg.dataset.lg); document.querySelector('.tabs button[data-v=fantasy]').click(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ menu(false); closeGame(); closeModal(); } if(e.key==='Enter'&&e.target.classList?.contains('g')) openGame(e.target.dataset.g); });
 $('#ov').onclick=closeGame;
 $('#refresh').onclick=refresh;
 
