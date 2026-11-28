@@ -948,6 +948,14 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 
 /* Plays: just the feed (Top scorers lives on Fantasy) */
 .pfeed,.apf{max-width:820px;margin-left:auto;margin-right:auto}
+
+/* turnover / red zone: a true red (the older red text read as salmon/orange on dark) */
+:root{--to:#FF3B3B;--to-soft:rgba(255,40,40,.2)}
+.tag.TO,.tag.RZ{background:var(--to-soft);color:var(--to)}
+.bp.TO::before,.bp.RZ::before{background:var(--to)}
+.dv .res.INT,.dv .res.FUMBLE,.dv .res.DOWNS,.dv .res.SF{background:var(--to-soft);color:var(--to)}
+.rzc{border-left-color:var(--to)}
+.gr.rz .gc small{color:var(--to)}
 </style>
 </head>
 <body>
@@ -983,7 +991,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-223434'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-223543'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
