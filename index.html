@@ -913,6 +913,20 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
   .bp:active,.ms:active,.am[data-mu]:active,.ui[data-g]:active{background:rgba(30,35,55,.6)}
   .hp[data-prof]:active,.tsr[data-prof]:active,.lb tr[data-prof]:active td,.bx tr[data-prof]:active td,.ir:active,.dv[data-prof]:active{background:rgba(255,255,255,.05)}
 }
+
+/* game sheet: loading shimmer, fade-in, tab meta, pre-game kickoff block */
+.gskel{display:flex;flex-direction:column;gap:12px;padding:6px 2px}
+.gskel i{display:block;height:14px;border-radius:7px;background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.05) 70%) 0 0/300% 100%;animation:pskel 1.2s ease-in-out infinite}
+.gp.act .gbody>*{animation:gfade .28s ease both}
+@keyframes gfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.gbody .subt button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.subt button em{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;line-height:18px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.14);color:#fff}
+.subt .tdot{width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(255,69,58,.25)}
+.kick{display:flex;flex-direction:column;gap:4px;padding:6px 2px 10px}
+.kick b{font-size:17px;font-weight:700}
+.kick span{color:var(--ink2);font-size:14px}
+.kick small{color:var(--mute);font-size:13px;margin-top:4px}
+.gd .mine{padding:4px 0 6px;justify-content:flex-start}
 </style>
 </head>
 <body>
@@ -948,7 +962,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-222712'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-222917'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1700,8 +1714,24 @@ function settlePager(pg,activeSel){ pg.querySelectorAll('.sp-page').forEach(x=>{
 function tc(t){ const lum=h=>{ const n=parseInt(String(h).slice(1),16)||0; return (.2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255))/255; }; return lum(t.color)<.07&&t.alt&&lum(t.alt)>.07?t.alt:t.color; }
 function sheetList(){ const seg=gameSeg(); let list=S.games.filter(g=>g.state===seg).sort((a,b)=>seg==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
   if(!list.some(g=>g.id===S.openGame)){ const o={in:0,pre:1,post:2}; list=[...S.games].sort((a,b)=>o[a.state]-o[b.state]||a.date.localeCompare(b.date)); } return list; }
+function skel(n){ return '<div class="gskel">'+Array.from({length:n},(_,i)=>`<i style="width:${[92,70,84,60][i%4]}%"></i>`).join('')+'</div>'; }
+function kickIn(g){ const m=Math.round((new Date(g.date)-Date.now())/60000); if(m<=0) return 'any minute'; if(m<60) return `in ${m}m`; const h=Math.floor(m/60); return h<24?`in ${h}h ${m%60}m`:`in ${Math.round(h/24)}d`; }
+function teamInj(g){ const flat=S.ctx.injFlat||{}; return [g.away,g.home].map(t=>({t,list:Object.values(flat).filter(r=>r.team===t.abbr&&r.status&&r.status!=='Active')})); }
+function preBody(g){ // before kickoff every tab still has something real to show
+  const when=`${dayWord(g.date)} at ${new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
+  if(S.detailTab==='box'){ // projected fantasy points from Sleeper, both teams
+    let h='<div class="note">Projected PPR points from Sleeper. Green = your starter, red = an opponent\'s.</div>';
+    for(const t of [g.away,g.home]){ const rows=(S.sleeper.proj||[]).filter(r=>(TEAMMAP[r.team]||r.team)===t.abbr&&['QB','RB','WR','TE','K'].includes(r.player?.position)&&(r.stats?.pts_ppr||0)>=1).sort((a,b)=>b.stats.pts_ppr-a.stats.pts_ppr).slice(0,12);
+      if(!rows.length) continue;
+      h+=`<table class="bx"><caption>${esc(t.full||t.name)}</caption><thead><tr><th>Player</th><th>Proj</th></tr></thead><tbody>${rows.map(r=>{const id=r.player_id,k=ownKind(id);return `<tr data-prof="${id}"><td><span class="ph"><img class="${oImg(k)}" src="${thumb(id,r.player.position)}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(pname(id))} <span style="color:var(--mute);font-weight:400">${r.player.position}</span></span></span></td><td class="fp num">${r.stats.pts_ppr.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
+    return h.includes('<table')?h:h+'<div class="empty">Projections load with your Sleeper leagues.</div>'; }
+  if(S.detailTab==='plays') return `<div class="kick"><b>No plays yet</b><span>Kickoff ${esc(when)} · ${kickIn(g)}</span><small>Every play shows up here as it happens.</small></div>`;
+  if(S.detailTab==='inj'){ const ti=teamInj(g); return ti.map(({t,list})=>`<div class="h">${esc(t.full||t.name)}</div>`+(list.length?list.map(r=>{const id=idByName(r.name),k=ownKind(id);return `<div class="dv" data-prof="${id||''}"><span><b class="${oNm(k)}">${esc(r.name)}</b> <small>${esc(r.pos||'')}${r.type?' · '+esc(r.type):''}</small></span><span class="res">${esc(r.status)}</span></div>`}).join(''):'<div class="note">No one on the injury report.</div>')).join(''); }
+  const chips=myChips(g);
+  return `<div class="kick"><b>Kickoff ${esc(when)}</b><span>${kickIn(g)}${g.tv?' · '+esc(g.tv):''}</span></div>${chips?`<div class="h">Your and your opponents' players</div>${chips}`:''}`;
+}
 function detailBody(g){ const sm=S.summaries[g.id]; let h='';
-  if(!sm){ h+=`<div class="recap">${esc(recap(g))}</div>${g.state==='pre'?'<div class="empty">Box score and plays appear once the game starts.</div>':'<div class="empty">Loading game details…</div>'}`; }
+  if(!sm){ if(g.state!=='pre') return skel(3); return preBody(g); }
   else if(S.detailTab==='summary'){
     h+=`<div class="recap">${esc(recap(g,sm))}</div>`;
     h+=`<div class="h">Scoring plays</div>`+(sm.scoring.length?sm.scoring.map(p=>{const k=p.scoringType?.abbreviation||'';return `<div class="sp"><img src="${p.team?.logo||''}" alt=""><span><span class="k ${k==='TD'?'td':''}">${k}</span><small>${p.clock?.displayValue||''} ${ord(p.period?.number)}</small></span><span>${esc(p.text)}</span><span class="sc num">${p.awayScore}–${p.homeScore}</span></div>`}).join(''):'<div class="note">No scores yet.</div>');
@@ -1736,8 +1766,10 @@ function gamePage(g,active){
     if(live){ const sm=S.summaries[g.id]; const wp=g.sit.homeWP??sm?.wp;
       mods+=`<section class="mod gm2"><div class="mt2">${g.sit.rz?'<span class="tag RZ">Red zone</span>':''}${g.sit.down?`<b>${esc(g.sit.down)}</b>${g.sit.pos?' at '+esc(g.sit.pos):''}`:'In progress'}</div>${g.sit.last?`<p class="lp2">${esc(g.sit.last)}</p>`:''}${wp!=null?`<div class="wp2"><div class="wpl2"><span>${A.abbr} <b>${Math.round((1-wp)*100)}%</b></span><span>Win probability</span><span><b>${Math.round(wp*100)}%</b> ${H.abbr}</span></div><div class="wpb2"><i style="width:${((1-wp)*100).toFixed(1)}%;background:${tc(A)}"></i><i style="flex:1;background:${tc(H)}"></i></div></div>`:''}</section>`; }
     if(pre&&(g.odds||g.ou)) mods+=`<section class="mod gm2"><div class="mh2">Betting odds</div><div class="odds"><div><small>Spread</small><b>${esc(g.odds||'—')}</b></div><div><small>Total</small><b>${g.ou!=null?'O/U '+esc(g.ou):'—'}</b></div></div></section>`;
-    mods+=`<div class="subt grp">${[['summary','Summary'],['box','Box score'],['plays','Plays'],['inj','Injuries']].map(([k,l])=>`<button data-t="${k}" class="${S.detailTab===k?'on':''}">${l}</button>`).join('')}</div><section class="mod gd">${detailBody(g)}</section>`;
-  }
+    const smx=S.summaries[g.id], nInj=teamInj(g).reduce((a,x)=>a+x.list.length,0), nPlays=smx?.plays?.length||0;
+    const meta={summary:live?'<i class="tdot"></i>':'',box:'',plays:live?'<i class="tdot"></i>':nPlays?`<em>${nPlays}</em>`:'',inj:nInj?`<em>${nInj}</em>`:''};
+    mods+=`<div class="subt grp">${[['summary','Summary'],['box','Box score'],['plays','Plays'],['inj','Injuries']].map(([k,l])=>`<button data-t="${k}" class="${S.detailTab===k?'on':''}">${l}${meta[k]}</button>`).join('')}</div><section class="mod gd">${detailBody(g)}</section>`;
+  } else mods=`<section class="mod gd">${skel(3)}</section><section class="mod gd">${skel(4)}</section>`;
   return `<section class="gp sp-page ${active?'act':''} ${compact?'compact':''}" data-gid="${g.id}" style="--ta:${tc(A)};--th:${tc(H)};--pk:${pk}">
     <div class="cbar"><img src="${logoD(A)}" alt="" ${LOGOERR}><div><b class="num">${cmid}</b><small class="${live?'lv':''}">${pre?'':esc(g.detail)}</small></div><img src="${logoD(H)}" alt="" ${LOGOERR}><button class="sx" data-close aria-label="Close">×</button></div>
     <div class="sp-in"><div class="hero"><div class="hl">NFL</div><button class="sx" data-close aria-label="Close">×</button><div class="hrw">${tm(A)}<div class="hm">${mid}</div>${tm(H)}</div>${g.tv?`<div class="htv">Watch on ${esc(g.tv)}</div>`:''}</div>
