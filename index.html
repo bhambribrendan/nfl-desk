@@ -842,6 +842,10 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .ms .sc{grid-area:sc;font-size:28px;align-self:end}
 .ms .pj{grid-area:pj;font-size:13px;align-self:start}
 @media (max-width:700px){ .ms{flex:0 0 88%} }
+
+/* pace colors on fantasy projections: green = ahead of projection so far, red = behind, plain = not started / on pace */
+.ht .big small.up,.hp .hs small.up{color:var(--mine);font-weight:600}
+.ht .big small.dn,.hp .hs small.dn{color:var(--opp);font-weight:600}
 </style>
 </head>
 <body>
@@ -1076,6 +1080,7 @@ function matchupProj(m,key){ return (m.starters||[]).reduce((t,id,i)=>t+liveProj
 function pace(m,key){ // 'up' if a lineup is scoring ahead of its projection so far, 'dn' if behind, '' before kickoff or within 1 pt
   let exp=0, act=0, started=false; (m.starters||[]).forEach((id,i)=>{ if(!id||id==='0') return; const p=S.sleeper.players[id], pr=S.sleeper.projById?.[id]?.stats?.[key]||0; const left=p?.team?fracLeft(p.team):1; if(left>=1) return; started=true; exp+=pr*(1-left); act+=+(m.players_points?.[id]??m.starters_points?.[i]??0); });
   if(!started) return ''; const d=act-exp; return d>1?'up':d<-1?'dn':''; }
+function playerPace(id,pts,pr){ const p=S.sleeper.players[id]; const left=p?.team?fracLeft(p.team):1; if(left>=1) return ''; const d=pts-pr*(1-left); return d>1?'up':d<-1?'dn':''; }
 function myMatchups(){ // [{league,my,mm,or,om,myName,opName,myProj,opProj}]
   const sl=S.sleeper, out=[]; if(!sl.user) return out;
   for(const d of Object.values(sl.data)){
@@ -1573,7 +1578,7 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
   const short=(id,p)=>{ if(p.pos==='DEF') return (p.name||pname(id)).split(' ').pop(); const n=pname(id).split(' '); return n.length>1?n[0][0]+'. '+n.slice(1).join(' '):n[0]; };
   const cell=(id,pts,right)=>{ const p=sl.players[id]||{}, st=sl.statsById?.[id]?.stats||{}, pr=sl.projById?.[id]?.stats?.[key], gs=p.team?gameStatusFor(p.team):{txt:'—'}, lp=liveProj(id,+pts,key), line=statLine(p.pos,st);
     const x=p.team&&teamOf(TEAMMAP[p.team]||p.team); const vs=x?(x.t===x.g.home?'vs ':'@ ')+x.opp.abbr:'';
-    return `<div class="hp ${right?'r':''} ${gs.done?'done':gs.live?'live':''}" data-prof="${id}"><img src="${headshot(id,p.pos)}" alt="" onerror="this.style.visibility='hidden'"><b class="nm"><span class="fn">${esc(pname(id))}</span><span class="sn">${esc(short(id,p))}</span>${p.inj?`<em>${esc(p.inj)}</em>`:''}</b><small class="mt">${p.pos||''} · ${p.team||'FA'}${vs?' '+vs:''}<i> · </i><span class="gst ${gs.live?'lv':''}">${esc(gs.txt)}</span></small>${line?`<small class="ln">${esc(line)}</small>`:''}<div class="hs num"><b>${(+pts).toFixed(1)}</b><small>${pr==null?'':gs.done?'proj '+pr.toFixed(1):'→ '+lp.toFixed(1)}</small></div></div>`; };
+    return `<div class="hp ${right?'r':''} ${gs.done?'done':gs.live?'live':''}" data-prof="${id}"><img src="${headshot(id,p.pos)}" alt="" onerror="this.style.visibility='hidden'"><b class="nm"><span class="fn">${esc(pname(id))}</span><span class="sn">${esc(short(id,p))}</span>${p.inj?`<em>${esc(p.inj)}</em>`:''}</b><small class="mt">${p.pos||''} · ${p.team||'FA'}${vs?' '+vs:''}<i> · </i><span class="gst ${gs.live?'lv':''}">${esc(gs.txt)}</span></small>${line?`<small class="ln">${esc(line)}</small>`:''}<div class="hs num"><b>${(+pts).toFixed(1)}</b><small class="${pr==null?'':playerPace(id,+pts,pr)}">${pr==null?'':gs.done?'proj '+pr.toFixed(1):'→ '+lp.toFixed(1)}</small></div></div>`; };
   const SL=slot=>slot.replace('SUPER_FLEX','SF').replace('REC_FLEX','RF').replace('WRRB_FLEX','W/R').replace('FLEX','FLX');
   const rows=slots.map((slot,i)=>{ const a=A.m.starters[i], b=B.m.starters[i]; const ap=A.m.players_points?.[a]??A.m.starters_points?.[i]??0, bp=B.m.players_points?.[b]??B.m.starters_points?.[i]??0;
     return `<div class="hrow"><div>${a&&a!=='0'?cell(a,ap,false):'<div class="hp empty-slot">Empty</div>'}</div><div class="slot"><span>${SL(slot)}</span></div><div>${b&&b!=='0'?cell(b,bp,true):'<div class="hp r empty-slot">Empty</div>'}</div></div>`; }).join('');
@@ -1582,9 +1587,9 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
   const bench=Array.from({length:Math.max(bA.length,bB.length)},(_,i)=>`<div class="hrow bn"><div>${bA[i]?cell(bA[i],A.m.players_points?.[bA[i]]??0,false):''}</div><div class="slot"><span>BN</span></div><div>${bB[i]?cell(bB[i],B.m.players_points?.[bB[i]]??0,true):''}</div></div>`).join('');
   return `<div class="h2h">
     <div class="hhd">
-      <div class="ht ${isMine?'me':''}"><img src="${A.av}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(A.name)}</b><small>${esc(A.user)}</small><small>${A.rec} · ${A.left} to play</small></div><div class="big num">${A.pts.toFixed(1)}<small>proj ${A.proj.toFixed(1)}</small></div></div>
+      <div class="ht ${isMine?'me':''}"><img src="${A.av}" alt="" onerror="this.style.visibility='hidden'"><div><b>${esc(A.name)}</b><small>${esc(A.user)}</small><small>${A.rec} · ${A.left} to play</small></div><div class="big num">${A.pts.toFixed(1)}<small class="${pace(A.m,key)}">proj ${A.proj.toFixed(1)}</small></div></div>
       <div class="hv">vs</div>
-      <div class="ht op"><div class="big num">${B.pts.toFixed(1)}<small>proj ${B.proj.toFixed(1)}</small></div><div><b>${esc(B.name)}</b><small>${esc(B.user)}</small><small>${B.rec} · ${B.left} to play</small></div><img src="${B.av}" alt="" onerror="this.style.visibility='hidden'"></div>
+      <div class="ht op"><div class="big num">${B.pts.toFixed(1)}<small class="${pace(B.m,key)}">proj ${B.proj.toFixed(1)}</small></div><div><b>${esc(B.name)}</b><small>${esc(B.user)}</small><small>${B.rec} · ${B.left} to play</small></div><img src="${B.av}" alt="" onerror="this.style.visibility='hidden'"></div>
     </div>
     <div class="wpw" title="Win probability from live projections"><div class="wpl"><span><b>${Math.round(wp*100)}%</b> ${esc(A.name)}</span><span>${esc(B.name)} <b>${Math.round((1-wp)*100)}%</b></span></div><div class="wpb"><i style="width:${(wp*100).toFixed(1)}%"></i></div></div>
     ${rows}
