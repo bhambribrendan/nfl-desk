@@ -1128,6 +1128,7 @@ function matchupStrip(){
     <div class="row"><img src="${avatarOf(m.d,m.or)}" alt="" ${IMGERR}><span class="tn">${esc(m.opName)}</span><span class="sc num">${(m.om?.points||0).toFixed(1)}</span><span class="pj num ${!lead?'up':''}">${m.opProj.toFixed(1)}</span></div>
     <div class="lg">score · live proj</div></div>`}).join('')}</div>`;
 }
+const LOGOERR=`onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.replace('/500-dark/','/500/')}else this.style.visibility='hidden'"`;
 const logoD=t=>String(t.logo||'').replace('/500/','/500-dark/');
 function gameSeg(){ const n=k=>S.games.filter(g=>g.state===k).length; if(S.gseg&&n(S.gseg)) return S.gseg; return n('in')?'in':n('pre')?'pre':'post'; }
 function renderGames(){
@@ -1142,7 +1143,7 @@ function renderGames(){
 }
 function gameRow(g){
   const pre=g.state==='pre', live=g.state==='in', fin=g.state==='post';
-  const side=(t,o,cls)=>{ const poss=live&&g.sit.possId===t.id; const lg=`<div class="gt ${cls} ${poss?'pz':''}"><img src="${logoD(t)}" alt="" ${IMGERR}><span>${esc(t.name)}</span></div>`, sc=`<div class="gs ${cls} ${fin&&t.score<o.score?'lose':''}">${pre?`<small>${esc(t.rec)}</small>`:`<b class="num">${t.score}</b>`}</div>`; return cls==='sa'?lg+sc:sc+lg; };
+  const side=(t,o,cls)=>{ const poss=live&&g.sit.possId===t.id; const lg=`<div class="gt ${cls} ${poss?'pz':''}"><img src="${logoD(t)}" alt="" ${LOGOERR}><span>${esc(t.name)}</span></div>`, sc=`<div class="gs ${cls} ${fin&&t.score<o.score?'lose':''}">${pre?`<small>${esc(t.rec)}</small>`:`<b class="num">${t.score}</b>`}</div>`; return cls==='sa'?lg+sc:sc+lg; };
   const top=pre?new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):esc(g.detail);
   const sub=pre?esc(g.odds||g.tv||''):live?(g.sit.down?`${esc(g.sit.down)}${g.sit.pos?' · '+esc(g.sit.pos):''}`:esc(g.tv||'')):'';
   const chips=myChips(g);
@@ -1223,7 +1224,7 @@ function renderAllPlaysInto(head,topsY){
   const list=allPlaysList().filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
   let h=head+`<div class="filt"><button data-ag="ALL" class="${S.ap.game==='ALL'?'on':''}">All games</button>${live.map(g=>`<button data-ag="${g.id}" class="${S.ap.game===g.id?'on':''}">${g.away.abbr} @ ${g.home.abbr}${g.state==='in'?' <i class="dot-live"></i>':''}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Every play, newest first. Click a row to open the game.</span></div>`;
   const rows=list.slice(0,S.ap.limit);
-  h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${IMGERR}><img src="${logoD(p.g.home)}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
+  h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
   if(list.length>S.ap.limit) h+=`<div style="text-align:center;padding:14px"><button class="tbtn" id="apmore">Show ${Math.min(60,list.length-S.ap.limit)} more</button></div>`;
   h=h.replace('<div class="feed apf">','<div class="mseg"><button data-ms="feed" class="'+(S.mseg!=='tops'?'on':'')+'">Feed</button><button data-ms="tops" class="'+(S.mseg==='tops'?'on':'')+'">Top scorers</button></div><div class="bp2 '+(S.mseg==='tops'?'show-tops':'')+'"><div class="feed apf">')+`<aside class="tops">${topScorers()}</aside></div>`;
   put($('#v-plays'),h); wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
@@ -1236,7 +1237,7 @@ function idsByName(name){ const k=normName(name); const sl=S.sleeper; const out=
 function yardsToGoal(d){ const p=d.plays?.at(-1); return p?.end?.yardsToEndzone??100; }
 function bigPlay(p){
   const main=p.tags[0]; const who=playChips(p);
-  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${IMGERR}><img src="${logoD(p.g.home)}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}${p.tags.includes('BIG')||(p.tags.includes('TD')&&p.yd>=20)?`<span class="yd">${p.yd} yds</span>`:''}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
+  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}${p.tags.includes('BIG')||(p.tags.includes('TD')&&p.yd>=20)?`<span class="yd">${p.yd} yds</span>`:''}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
 }
 /* ---------------- per-play fantasy points ---------------- */
 function teamIdx(abbr){ // ESPN team abbr -> {'j.warren':[sleeperIds]}
@@ -1541,7 +1542,7 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
 function gamePage(g,active){
   const pre=g.state==='pre', live=g.state==='in', fin=g.state==='post', A=g.away, H=g.home;
   const prev=document.querySelector(`.gp[data-gid="${g.id}"]`); const compact=prev&&prev.scrollTop>150;
-  const tm=t=>`<div class="ht2"><img src="${logoD(t)}" alt="" ${IMGERR}><b>${esc(t.name)}</b><small>${esc(t.rec)}</small></div>`;
+  const tm=t=>`<div class="ht2"><img src="${logoD(t)}" alt="" ${LOGOERR}><b>${esc(t.name)}</b><small>${esc(t.rec)}</small></div>`;
   const when=new Date(g.date);
   const mid=pre?`<b class="hz">${when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</b><small>${when.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}</small>`
     :`<div class="hsc num"><span class="${fin&&A.score<H.score?'lose':''}">${A.score}</span><i>–</i><span class="${fin&&H.score<A.score?'lose':''}">${H.score}</span></div><small class="${live?'lv':''}">${live?'<i class="ld"></i>':''}${esc(g.detail)}</small>`;
@@ -1554,7 +1555,7 @@ function gamePage(g,active){
     mods+=`<div class="subt grp">${[['summary','Summary'],['box','Box score'],['plays','Plays'],['inj','Injuries']].map(([k,l])=>`<button data-t="${k}" class="${S.detailTab===k?'on':''}">${l}</button>`).join('')}</div><section class="mod gd">${detailBody(g)}</section>`;
   }
   return `<section class="gp ${compact?'compact':''}" data-gid="${g.id}" style="--ta:${tc(A)};--th:${tc(H)}">
-    <div class="cbar"><img src="${logoD(A)}" alt="" ${IMGERR}><div><b class="num">${cmid}</b><small class="${live?'lv':''}">${pre?'':esc(g.detail)}</small></div><img src="${logoD(H)}" alt="" ${IMGERR}><button class="sx" data-close aria-label="Close">×</button></div>
+    <div class="cbar"><img src="${logoD(A)}" alt="" ${LOGOERR}><div><b class="num">${cmid}</b><small class="${live?'lv':''}">${pre?'':esc(g.detail)}</small></div><img src="${logoD(H)}" alt="" ${LOGOERR}><button class="sx" data-close aria-label="Close">×</button></div>
     <div class="hero"><div class="hl">NFL</div><button class="sx" data-close aria-label="Close">×</button><div class="hrw">${tm(A)}<div class="hm">${mid}</div>${tm(H)}</div>${g.tv?`<div class="htv">Watch on ${esc(g.tv)}</div>`:''}</div>
     <div class="gbody">${mods}</div></section>`;
 }
