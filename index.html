@@ -956,6 +956,21 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .dv .res.INT,.dv .res.FUMBLE,.dv .res.DOWNS,.dv .res.SF{background:var(--to-soft);color:var(--to)}
 .rzc{border-left-color:var(--to)}
 .gr.rz .gc small{color:var(--to)}
+
+/* Fantasy matchup as pills: header pill, then each player in their own pill with the slot label floating between */
+.h2h{background:transparent!important;box-shadow:none!important;overflow:visible}
+.h2h .hhd{background:var(--mod)!important;border-radius:var(--r-lg) var(--r-lg) 0 0;box-shadow:inset 0 .5px 0 rgba(255,255,255,.10);border-bottom:0}
+.h2h .wpw{background:var(--mod);border-radius:0 0 var(--r-lg) var(--r-lg);box-shadow:none;border-top:0;margin-bottom:12px;padding-bottom:18px}
+.h2h .hrow{border-top:0;column-gap:6px;margin-bottom:8px;background:none}
+.h2h .hrow>div:first-child,.h2h .hrow>div:last-child{background:var(--mod);border-radius:18px;overflow:hidden;box-shadow:inset 0 .5px 0 rgba(255,255,255,.08),0 0 0 .5px var(--mod-bd)}
+.h2h .hrow>div:empty{background:transparent;box-shadow:none}
+.h2h .hrow .slot{background:transparent}
+.h2h .hrow .slot span{background:rgba(255,255,255,.1)}
+.h2h .hp{min-height:0}
+.h2h .hp.empty-slot{min-height:72px}
+.h2h .hbh{border-top:0;padding:14px 6px 8px}
+.h2h .bench-tg{display:block;width:auto;min-height:40px;margin:6px auto 14px;padding:0 18px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;text-align:center}
+@media (max-width:700px){ .h2h .hrow{grid-template-columns:minmax(0,1fr) 38px minmax(0,1fr);column-gap:5px} .h2h .hrow .slot{padding-top:16px} }
 </style>
 </head>
 <body>
@@ -991,7 +1006,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-223543'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-223635'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
