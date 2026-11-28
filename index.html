@@ -856,6 +856,9 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .ht>div{min-width:0;max-width:100%}
 .ht b{white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
 @media (max-width:700px){ .hhd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .ht,.ht.op{min-width:0;width:100%} }
+
+/* official scores are always plain white — color is only for pace (projections) and ownership */
+.ht.me .big,.am .me b{color:#fff}
 </style>
 </head>
 <body>
@@ -891,7 +894,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-215758'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-215836'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
