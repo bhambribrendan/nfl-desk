@@ -3,6 +3,7 @@
 Single-file dashboard (`index.html`, no build step) hosted at https://bhambribrendan.github.io/nfl-desk/ (GitHub repo `bhambribrendan/nfl-desk`, branch `main`, Pages serves the root). Publishing = commit the new `index.html` to `main`; Pages rebuilds in a minute or two. This spec lives in the repo at `claude/nfl-sunday-desk-spec.md`.
 
 ## Edit workflow
+**Deploying:** before every commit that touches `index.html`, run `claude/bump-build.sh` — it stamps `const BUILD = '<UTC timestamp>'`. Open copies of the app poll the live page every 60 s (and when the tab comes back to the foreground); when the live BUILD differs they save UI state and reload into `?v=<build>`, waiting until no menu/sheet is open and he isn't typing. This works around GitHub Pages/Safari caching the page for several minutes after a push. Copies older than this feature (pre Nov 28 2026) need one manual load with `?v=<anything>`.
 Brendan reviews on iPhone and sends edits. For each: change `index.html`, run `node --check` on the inline script, push straight to `main` (no PR) so he can reload. Record any decision worth keeping in this doc in the same push.
 
 ## Goal

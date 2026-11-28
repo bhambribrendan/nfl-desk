@@ -885,6 +885,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
+const BUILD = '20261128-215544'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1706,6 +1707,14 @@ $('#ov').onclick=closeGame;
 
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
 
+/* auto-update: Safari can keep a cached copy for minutes after a push. Check the live page for a newer BUILD and reload into it. */
+async function checkVersion(){
+  try{ const t=await (await fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'})).text(); const m=t.match(/const BUILD\s*=\s*'([^']+)'/);
+    if(!m||m[1]===BUILD) return; S.newBuild=m[1]; reloadIfIdle(); }catch(e){}
+}
+function reloadIfIdle(){ if(!S.newBuild) return; const busy=document.body.classList.contains('menu-open')||$('#dr').classList.contains('on')||$('#modal').classList.contains('on')||typing();
+  if(busy){ setTimeout(reloadIfIdle,3000); return; } saveUI(); location.replace(location.pathname+'?v='+encodeURIComponent(S.newBuild)); }
+setInterval(checkVersion,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 restoreUI();
 (function(){ if(!document.querySelector(`.tabs button[data-v=${S.view}]`)) S.view='games'; syncTabs(); })();
 refresh(); schedule();
