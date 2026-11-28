@@ -36,7 +36,7 @@ Removed: Updates tab (Nov 28 2026, folded into Fantasy → Injury news), Usage/t
 - Background is a full-screen gradient that follows context, set by `body[data-ctx]` (`setCtx`): Games = navy, Plays = burnt orange (#9a4a12 → #2a1206; changed from violet Nov 28 2026), Fantasy = teal; the game sheet uses the two teams' colors. `--c1/--c2` are registered with `@property` so the colors cross-fade.
 - Content sits in rounded "modules" (`--mod`, 22px radius, hairline highlight). Content cards are translucent but not backdrop-blurred (over a smooth gradient blur looks the same and costs scroll performance); blur is reserved for the header when scrolled, the menu pill and menu, and sheets.
 - Motion: spring easing via CSS `linear()` (`--spring`), used for the menu open/close.
-- Section headers carry no instructional subtitles ("click one to open it", "your starters and your opponents'" were removed); only factual tags like "Week 12".
+- No instructional notes anywhere (box-score/projection legends, "Newest first…", scoring explanations and the player-card footnote were removed). Section headers carry no instructional subtitles ("click one to open it", "your starters and your opponents'" were removed); only factual tags like "Week 12".
 - Horizontal scrollers (league tabs, My matchups cards, filter chips) never show a scrollbar.
 - Touch feedback: on touch screens (`@media (hover:none)`) tappable cards and rows only highlight while pressed (`:active`), never a sticky `:hover` highlight that stays after lifting the finger; desktop keeps hover.
 - Selected segmented/chip states are white-on-glass, not the old indigo tint.

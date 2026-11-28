@@ -1010,7 +1010,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-224158'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-224407'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1650,7 +1650,7 @@ function profileHTML(id){
     const live=season===sl.season&&r.w===sl.week&&pr&&pr.team&&gameStatusFor(pr.team).live;
     return `<tr class="${bye?'bye':''} ${st?'played':''} ${live?'live':''}"><td>${r.w}</td><td>${bye?'DNP':esc(opp)}</td><td class="mu">${pr?fmt(pr.stats?.pts_ppr):'–'}</td><td class="fp">${st?fmt(st.pts_ppr):'–'}</td><td>${snap(st)}</td>${cols.map(c=>`<td>${st?fmt(st[c[1]]):'–'}</td>`).join('')}</tr>`; }).join('')}
   </tbody></table></div>
-  <div class="note">Stats and projections from Sleeper. Fantasy points shown in standard PPR; your leagues' own scoring is applied in the matchup views.</div></div>`;
+  </div>`;
   return h;
 }
 function openMatchup(mid){ S.openMu={league:S.sleeper.league,mid}; renderModal(); }
@@ -1776,12 +1776,12 @@ function teamInj(g){ const flat=S.ctx.injFlat||{}; return [g.away,g.home].map(t=
 function preBody(g){ // before kickoff every tab still has something real to show
   const when=`${dayWord(g.date)} at ${new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
   if(S.detailTab==='box'){ // projected fantasy points from Sleeper, both teams
-    let h='<div class="note">Projected PPR points from Sleeper. Green = your starter, red = an opponent\'s.</div>';
+    let h='';
     for(const t of [g.away,g.home]){ const rows=(S.sleeper.proj||[]).filter(r=>(TEAMMAP[r.team]||r.team)===t.abbr&&['QB','RB','WR','TE','K'].includes(r.player?.position)&&(r.stats?.pts_ppr||0)>=1).sort((a,b)=>b.stats.pts_ppr-a.stats.pts_ppr).slice(0,12);
       if(!rows.length) continue;
       h+=`<table class="bx"><caption>${esc(t.full||t.name)}</caption><thead><tr><th>Player</th><th>Proj</th></tr></thead><tbody>${rows.map(r=>{const id=r.player_id,k=ownKind(id);return `<tr data-prof="${id}"><td><span class="ph"><img class="${oImg(k)}" src="${thumb(id,r.player.position)}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(pname(id))} <span style="color:var(--mute);font-weight:400">${r.player.position}</span></span></span></td><td class="fp num">${r.stats.pts_ppr.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
     return h.includes('<table')?h:h+'<div class="empty">Projections load with your Sleeper leagues.</div>'; }
-  if(S.detailTab==='plays') return `<div class="kick"><b>No plays yet</b><span>Kickoff ${esc(when)} · ${kickIn(g)}</span><small>Every play shows up here as it happens.</small></div>`;
+  if(S.detailTab==='plays') return `<div class="kick"><b>No plays yet</b><span>Kickoff ${esc(when)} · ${kickIn(g)}</span></div>`;
   if(S.detailTab==='inj'){ const ti=teamInj(g); return ti.map(({t,list})=>`<div class="h">${esc(t.full||t.name)}</div>`+(list.length?list.map(r=>{const id=idByName(r.name),k=ownKind(id);return `<div class="dv" data-prof="${id||''}"><span><b class="${oNm(k)}">${esc(r.name)}</b> <small>${esc(r.pos||'')}${r.type?' · '+esc(r.type):''}</small></span><span class="res">${esc(r.status)}</span></div>`}).join(''):'<div class="note">No one on the injury report.</div>')).join(''); }
   const chips=myChips(g);
   return `<div class="kick"><b>Kickoff ${esc(when)}</b><span>${kickIn(g)}${g.tv?' · '+esc(g.tv):''}</span></div>${chips?`<div class="h">Your and your opponents' players</div>${chips}`:''}`;
@@ -1799,12 +1799,12 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
     for(const r of (S.sleeper.proj||[])){ const t=TEAMMAP[r.team]||r.team; if(t!==g.home.abbr&&t!==g.away.abbr) continue; const pos=r.player?.position; if(!['QB','RB','WR','TE','K'].includes(pos)) continue; const nm=pname(r.player_id); if(have.has(normName(nm))) continue; if((r.stats?.pts_ppr||0)<1) continue; have.add(normName(nm)); all.push({id:'s'+r.player_id,sid:r.player_id,name:nm,team:t,pos,pts:0,line:[],proj:r.stats.pts_ppr}); }
     for(const r of all){ if(r.proj==null){ const pid=idByName(r.name); r.proj=S.sleeper.projById?.[pid]?.stats?.pts_ppr; } }
     all.sort((a,b)=>b.pts-a.pts||(b.proj||0)-(a.proj||0));
-    h+=`<div class="note">Fantasy points are standard PPR computed from ESPN's box score (4-pt pass TD, -1 INT, -2 fumble lost, 3 per FG, 1 per XP). Players without a stat yet are listed at 0.0 with their projection. Green names are your Sleeper starters, red are your opponents'.</div>`;
+    h+=``;
     for(const t of [g.away,g.home]){ const rows=all.filter(r=>r.team===t.abbr); if(!rows.length) continue;
       h+=`<table class="bx"><caption>${t.full}</caption><thead><tr><th>Player</th><th style="text-align:left">Line</th><th>Proj</th><th>FPTS</th></tr></thead><tbody>${rows.map(r=>{const pid=r.sid||idByName(r.name)||'', k=ownKind(pid);return `<tr data-prof="${pid}"><td><span class="ph"><img class="${oImg(k)}" src="${r.head||(r.sid?thumb(r.sid,r.pos):'')}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(r.name)} <span style="color:var(--mute);font-weight:400">${r.pos}</span></span></span></td><td style="text-align:left;white-space:normal;color:var(--ink2)">${r.line.length?esc(r.line.join(' · ')):'<span style="color:var(--mute)">no stats yet</span>'}</td><td class="num" style="color:var(--mute)">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="fp num">${r.pts.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
   } else if(S.detailTab==='plays'){
     const pl=[...sm.plays].reverse();
-    h+=`<div class="note">Newest first. Highlighted rows are scores, turnovers, 20+ yard plays and injuries.</div>`+pl.map(p=>{const tags=classifyPlay(p);return `<div class="pl ${tags.length?'big':''} ${p.scoringPlay?'score':''}"><span class="when">${p.clock?.displayValue||''} ${ord(p.period?.number)}<br>${p.driveTeam||''}</span><span>${tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}${esc(p.text)}${(w=>w?`<span class="who">${w}</span>`:'')(playChips({g,team:p.driveTeam,full:p.text,text:p.text}))}</span></div>`}).join('');
+    h+=``+pl.map(p=>{const tags=classifyPlay(p);return `<div class="pl ${tags.length?'big':''} ${p.scoringPlay?'score':''}"><span class="when">${p.clock?.displayValue||''} ${ord(p.period?.number)}<br>${p.driveTeam||''}</span><span>${tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}${esc(p.text)}${(w=>w?`<span class="who">${w}</span>`:'')(playChips({g,team:p.driveTeam,full:p.text,text:p.text}))}</span></div>`}).join('');
   } else {
     h+=sm.injuries.map(t=>`<div class="h">${t.team}</div>`+(t.list.length?t.list.map(i=>`<div class="dv" data-prof="${idByName(i.name)||''}"><span><b class="${oNm(ownKind(idByName(i.name)))}">${esc(i.name)}</b> <small>${i.pos||''}</small></span><span class="res">${esc(i.status)}</span></div>`).join(''):'<div class="note">No listed injuries.</div>')).join('')||'<div class="note">No injury report available.</div>';
   }
