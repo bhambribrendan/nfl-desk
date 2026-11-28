@@ -579,7 +579,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 @media (max-width:700px){ :root{ --r-lg:22px; } }
 html{background:#04060c}
 html body{background:transparent;min-height:100vh;min-height:100dvh;--c1:#1b4596;--c2:#0a1a3d;transition:--c1 .9s ease,--c2 .9s ease}
-body[data-ctx=plays]{--c1:#4a2b9c;--c2:#170d3b}
+body[data-ctx=plays]{--c1:#9a4a12;--c2:#2a1206}
 body[data-ctx=fantasy]{--c1:#0d6b57;--c2:#052620}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(130% 60% at 15% -5%,var(--c1) 0%,transparent 65%),radial-gradient(90% 50% at 100% 10%,color-mix(in srgb,var(--c1) 55%,transparent) 0%,transparent 60%),linear-gradient(180deg,var(--c2) 0%,#04060c 80%)}
@@ -905,7 +905,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-221004'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-221208'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
