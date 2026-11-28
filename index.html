@@ -816,6 +816,22 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .pskel{height:320px;border-radius:var(--r-lg);background:linear-gradient(100deg,rgba(255,255,255,.04) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.04) 70%) 0 0/300% 100%;animation:pskel 1.2s ease-in-out infinite}
 @keyframes pskel{to{background-position:-100% 0}}
 @media (max-width:700px){ .mbox{height:92dvh;max-height:92dvh} }
+
+/* ---------- card pager with peeking neighbours (game cards + player cards) ---------- */
+.sp-pager{display:flex;gap:0!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sp-pager::-webkit-scrollbar{display:none}
+.sp-page{position:relative;z-index:1;flex:0 0 100%;margin-right:-32px;scroll-snap-align:center;scroll-snap-stop:always;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+  clip-path:inset(0 calc(var(--pk,1)*20px) -80px calc(var(--pk,1)*20px) round var(--r-sheet));will-change:clip-path}
+.sp-page:last-child{margin-right:0}
+.sp-page.act{z-index:2}
+.sp-in{transform:scale(calc(1 - var(--shr,.1)*var(--pk,1)));transform-origin:50% 0;will-change:transform}
+.gp{border-radius:0}
+.mbox.pmode{background:transparent!important;box-shadow:none!important;overflow:visible;border-radius:0}
+.ppager{flex:1;min-height:0;height:100%}
+.pcard{height:100%;background:radial-gradient(120% 38% at 0% 0%,color-mix(in srgb,var(--tc,#3a3f55) 55%,transparent) 0%,transparent 70%),#0b0f1c;box-shadow:inset 0 .5px 0 rgba(255,255,255,.15)}
+.pcard .mhd{background:transparent;border-bottom:.5px solid var(--line2);padding:14px 16px}
+.ppb{padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
+.ppb .pskel{margin-top:4px}
 </style>
 </head>
 <body>
@@ -1399,11 +1415,19 @@ function statLine(pos,st){
 }
 /* ---------------- player profile ---------------- */
 S.prof={cache:{},open:null,season:null};
-async function openProfile(id){
-  if(!id) return; const sl=S.sleeper; S.openMu=null; S.prof.open=id; S.prof.season=S.prof.season||sl.season;
-  $('#mbox').innerHTML='<div class="mhd"><span>Player profile</span><button class="x" id="mx">×</button></div><div class="mscroll"><div class="pskel"></div></div>'; $('#mbox .mscroll').scrollTop=0; $('#mx').onclick=closeModal; showModal();
-  try{ await loadProfile(id,S.prof.season); }catch(e){ $('#mbox .mscroll').innerHTML=`<div class="empty">Couldn't load this player (${esc(e.message)}).</div>`; return; }
-  renderProfile();
+function profList(id,src){ // players to swipe through: the list the tapped player came from
+  let ids=[]; const box=src&&src.closest('.h2h,.tops-list,.feed,.inj,table,.gl,.gd,.ufeed,.mod');
+  if(box){ const els=box.classList.contains('h2h')?[...box.querySelectorAll('.hrow>div:first-child [data-prof]'),...box.querySelectorAll('.hrow>div:last-child [data-prof]')]:[...box.querySelectorAll('[data-prof]')]; ids=els.map(e=>e.dataset.prof).filter(Boolean); }
+  ids=[...new Set(ids)]; if(!ids.includes(id)) ids=[id]; const i=ids.indexOf(id); return ids.slice(Math.max(0,i-30),i+31);
+}
+async function openProfile(id,src){
+  if(!id) return; const sl=S.sleeper; S.openMu=null; S.prof.list=profList(id,src); S.prof.open=id; S.prof.season=S.prof.season||sl.season; S.prof.jump=true;
+  renderProfile(); showModal(); profLoad(id);
+}
+async function profLoad(id){
+  S.prof.err=S.prof.err||{}; try{ await loadProfile(id,S.prof.season); delete S.prof.err[id]; }catch(e){ S.prof.err[id]=e.message; }
+  if(S.prof.open) renderProfile();
+  const L=S.prof.list||[], i=L.indexOf(id); for(const n of [L[i+1],L[i-1]]) if(n&&!S.prof.cache[n+'|'+S.prof.season]) loadProfile(n,S.prof.season).then(()=>{ if(S.prof.open) renderProfile(); }).catch(()=>{});
 }
 async function loadProfile(id,season){
   const c=S.prof.cache; const k=id+'|'+season;
@@ -1421,8 +1445,20 @@ const COLS={
   DEF:[['Def','pts_allow','PA'],['','yds_allow','YA'],['','sack','SK'],['','int','INT'],['','fum_rec','FR'],['','def_td','TD'],['','safe','SAF']]
 };
 COLS.TE=COLS.WR;
+function profTint(id){ const t=S.prof.cache[id]?.team||S.sleeper.players[id]?.team; const x=t&&teamOf(TEAMMAP[t]||t); return x?tc(x.t):'#3a3f55'; }
+function profSkel(id){ const e=S.prof.err?.[id]; return `<div class="mhd"><span>${esc(pname(id))}</span><button class="x" data-close aria-label="Close">×</button></div><div class="ppb">${e?`<div class="empty">Couldn't load this player (${esc(e)}).</div>`:'<div class="pskel"></div>'}</div>`; }
 function renderProfile(){
-  const id=S.prof.open; if(!id) return; const sl=S.sleeper, p=S.prof.cache[id], season=S.prof.season, d=S.prof.cache[id+'|'+season]; if(!p||!d) return;
+  const id=S.prof.open; if(!id) return; const L=S.prof.list?.length?S.prof.list:[id], i=Math.max(0,L.indexOf(id));
+  const box=$('#mbox'); if(!box.querySelector('#ppager')) box.innerHTML='<div class="ppager sp-pager" id="ppager"></div>'; box.classList.add('pmode');
+  const pager=$('#ppager');
+  put(pager,L.map((pid,j)=>{ const prev=pager.querySelector(`.pcard[data-pid="${pid}"]`); return `<section class="pcard sp-page ${pid===id?'act':''}" data-pid="${pid}" style="--pk:${(1-pageK(prev)).toFixed(3)};--tc:${profTint(pid)}"><div class="sp-in">${Math.abs(j-i)<=1?(profileHTML(pid)||profSkel(pid)):profSkel(pid)}</div></section>`; }).join(''));
+  pager.style.setProperty('--shr',(2*PEEK/Math.max(1,pager.clientWidth)).toFixed(4));
+  if(S.prof.jump){ S.prof.jump=false; pager.scrollLeft=i*stride(pager); }
+  box.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);
+  box.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{ S.prof.season=b.dataset.ps; renderProfile(); try{ await loadProfile(S.prof.open,S.prof.season); }catch(e){} renderProfile(); });
+}
+function profileHTML(id){
+  const sl=S.sleeper, p=S.prof.cache[id], season=S.prof.season, d=S.prof.cache[id+'|'+season]; if(!p||!d) return '';
   const pos=p.position, cols=COLS[pos]||COLS.WR, team=p.team||'FA';
   const ss=d.ss?.stats||{}; const wkRows=[];
   const curWeek=season===sl.season?sl.week:18;
@@ -1435,7 +1471,7 @@ function renderProfile(){
   const fmt=v=>v==null?'–':(Number.isInteger(v)?v:(+v).toFixed(1));
   const snap=st=>st&&st.off_snp!=null&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100)+'%':'–';
   const groups=[]; cols.forEach(c=>{ if(c[0]) groups.push({name:c[0],n:1}); else groups[groups.length-1].n++; });
-  let h=`<div class="mhd"><span>${esc(p.first_name)} ${esc(p.last_name)} · ${pos} · ${team}</span><button class="x" id="mx" aria-label="Close">×</button></div><div class="mscroll prof">
+  let h=`<div class="mhd"><span>${esc(p.first_name)} ${esc(p.last_name)} · ${pos} · ${team}</span><button class="x" data-close aria-label="Close">×</button></div><div class="ppb prof">
   <div class="phd" style="--tc:${(x=>x?tc(x.t):'#3a3f55')(teamOf(TEAMMAP[team]||team))}"><img class="big${oImg(ownKind(id))}" src="https://sleepercdn.com/content/nfl/players/${id}.jpg" alt="" onerror="this.src='${thumb(id,pos)}'"><img class="tlg" src="${teamLogo(team)}" alt="" ${IMGERR}>
     <div class="pinfo"><div class="pname${oNm(ownKind(id))}">${esc(p.first_name)} ${esc(p.last_name)} ${inj}</div><div class="psub">${pos} · ${team}${p.number?' · #'+p.number:''}${p.depth_chart_order?' · depth '+p.depth_chart_order:''}${gsNow?' · <span class="'+(gsNow.live?'lv':'')+'">'+esc(gsNow.txt)+'</span>':''}</div>
       <div class="pmeta"><div><b>${p.age??'—'}</b><small>Age</small></div><div><b>${hgt}</b><small>Height</small></div><div><b>${p.weight||'—'}</b><small>lbs</small></div><div><b>${p.years_exp??'—'}</b><small>Exp</small></div><div><b>${esc(p.college||'—')}</b><small>College</small></div></div>
@@ -1446,11 +1482,10 @@ function renderProfile(){
   <div style="overflow:auto"><table class="glog"><thead><tr class="grp1"><th></th><th></th><th colspan="3">Fantasy</th>${groups.map(g=>`<th colspan="${g.n}">${g.name}</th>`).join('')}</tr><tr><th>Wk</th><th>Opp</th><th>Proj</th><th>FPTS</th><th>Snap%</th>${cols.map(c=>`<th>${c[2]}</th>`).join('')}</tr></thead><tbody>
   ${wkRows.map(r=>{ const st=r.st?.stats, pr=r.pr; const bye=!pr&&!st; const opp=pr?(pr.is_away_team?'@':'')+pr.opponent:(st&&r.st.opponent?r.st.opponent:'');
     const live=season===sl.season&&r.w===sl.week&&pr&&pr.team&&gameStatusFor(pr.team).live;
-    return `<tr class="${bye?'bye':''} ${st?'played':''} ${live?'live':''}"><td>${r.w}</td><td>${bye?(season===sl.season?'BYE':'DNP'):esc(opp)}</td><td class="mu">${pr?fmt(pr.stats?.pts_ppr):'–'}</td><td class="fp">${st?fmt(st.pts_ppr):'–'}</td><td>${snap(st)}</td>${cols.map(c=>`<td>${st?fmt(st[c[1]]):'–'}</td>`).join('')}</tr>`; }).join('')}
+    return `<tr class="${bye?'bye':''} ${st?'played':''} ${live?'live':''}"><td>${r.w}</td><td>${bye?'DNP':esc(opp)}</td><td class="mu">${pr?fmt(pr.stats?.pts_ppr):'–'}</td><td class="fp">${st?fmt(st.pts_ppr):'–'}</td><td>${snap(st)}</td>${cols.map(c=>`<td>${st?fmt(st[c[1]]):'–'}</td>`).join('')}</tr>`; }).join('')}
   </tbody></table></div>
   <div class="note">Stats and projections from Sleeper. Fantasy points shown in standard PPR; your leagues' own scoring is applied in the matchup views.</div></div>`;
-  const box=$('#mbox'); const sc=box.querySelector('.mscroll')?.scrollTop||0; put(box,h); box.querySelector('.mscroll').scrollTop=sc;
-  $('#mx').onclick=closeModal; box.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{ S.prof.season=b.dataset.ps; try{ await loadProfile(id,S.prof.season); }catch(e){} renderProfile(); });
+  return h;
 }
 function openMatchup(mid){ S.openMu={league:S.sleeper.league,mid}; renderModal(); }
 // open the player/matchup sheet: make it visible first, then slide it up on the next frame so the spring transition runs
@@ -1462,14 +1497,18 @@ function renderModal(){
   const [a,b]=pr; const ra=d.rosters.find(r=>r.roster_id===a.roster_id), rb=d.rosters.find(r=>r.roster_id===b.roster_id);
   const meA=ra.owner_id===sl.user.user_id, meB=rb.owner_id===sl.user.user_id;
   const [A,MA,B,MB]=meB?[rb,b,ra,a]:[ra,a,rb,b];
-  const box=$('#mbox'); const sc=box.querySelector('.mscroll')?.scrollTop||0;
+  const box=$('#mbox'); box.classList.remove('pmode'); const sc=box.querySelector('.mscroll')?.scrollTop||0;
   put(box,`<div class="mhd"><span>${esc(d.league.name)} · Week ${sl.week}</span><button class="x" id="mx" aria-label="Close">×</button></div><div class="mscroll">${h2h(d,A,MA,B,MB,{mine:meA||meB,bench:true,noToggle:true})}</div>`);
   box.querySelector('.mscroll').scrollTop=sc; $('#mx').onclick=closeModal; showModal();
 }
 $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+(function profPagerEvents(){ let t=null;
+  $('#mbox').addEventListener('scroll',e=>{ const x=e.target; if(x.classList?.contains('sp-page')) applyK(x);
+    if(x.id==='ppager'){ clearTimeout(t); t=setTimeout(()=>{ const pid=S.prof.list?.[Math.round(x.scrollLeft/stride(x))]; if(pid&&pid!==S.prof.open){ S.prof.open=pid; settlePager(x,`[data-pid="${pid}"]`); renderProfile(); profLoad(pid); } },110); } },true);
+})();
 (function modalDrag(){ // swipe down from the top of the player / matchup sheet to close it
   const m=$('#modal'), box=$('#mbox'); let y0=null,x0=0,dy=0,t0=0,drag=false;
-  box.addEventListener('touchstart',e=>{ if(!m.classList.contains('on')) return; const sc=box.querySelector('.mscroll'); if(sc&&sc.contains(e.target)&&sc.scrollTop>0){ y0=null; return; } y0=e.touches[0].clientY; x0=e.touches[0].clientX; t0=Date.now(); dy=0; drag=false; },{passive:true});
+  box.addEventListener('touchstart',e=>{ if(!m.classList.contains('on')) return; const sc=e.target.closest('.mscroll,.sp-page'); if(sc&&sc.scrollTop>0){ y0=null; return; } y0=e.touches[0].clientY; x0=e.touches[0].clientX; t0=Date.now(); dy=0; drag=false; },{passive:true});
   box.addEventListener('touchmove',e=>{ if(y0==null) return; const d=e.touches[0].clientY-y0, dx=e.touches[0].clientX-x0;
     if(!drag){ if(d>8&&d>Math.abs(dx)*1.2){ drag=true; box.classList.add('drag'); } else if(Math.abs(dx)>8||d<-4){ y0=null; return; } else return; }
     dy=Math.max(0,d); box.style.transform=`translateY(${dy}px)`; m.style.background=`rgba(0,0,0,${(.35*(1-Math.min(1,dy/500))).toFixed(3)})`; e.preventDefault(); },{passive:false});
@@ -1546,6 +1585,12 @@ let lockY=0;
 function lockBody(on){ const b=document.body; const isLocked=b.classList.contains('lock'); if(on&&!isLocked){ lockY=window.scrollY; b.style.top=(-lockY)+'px'; b.classList.add('lock'); } else if(!on&&isLocked){ if($('#dr').classList.contains('on')||$('#modal').classList.contains('on')) return; b.classList.remove('lock'); b.style.top=''; window.scrollTo(0,lockY); } }
 function openGame(id){ menu(false); S.openGame=id; S.detailTab=S.detailTab||'summary'; S.sheetJump=true; renderDetail(); $('#ov').classList.add('on'); lockBody(true); document.body.classList.add('sheet-open'); requestAnimationFrame(()=>$('#dr').classList.add('on')); }
 function closeGame(){ if(!S.openGame&&!$('#dr').classList.contains('on')) return; S.openGame=null; $('#ov').classList.remove('on'); $('#dr').classList.remove('on'); document.body.classList.remove('sheet-open'); lockBody(false); }
+/* shared card pager: cards start inset with neighbours peeking, grow to full width as you scroll down */
+const PEEK=20, OVERLAP=32; // visible inset per side at the top, and how far neighbouring cards overlap
+function stride(pg){ return Math.max(1,pg.clientWidth-OVERLAP); }
+function pageK(el){ return Math.min(1,Math.max(0,(el?.scrollTop||0)/140)); }
+function applyK(el){ el.style.setProperty('--pk',(1-pageK(el)).toFixed(3)); }
+function settlePager(pg,activeSel){ pg.querySelectorAll('.sp-page').forEach(x=>{ if(!x.matches(activeSel)&&x.scrollTop){ x.scrollTop=0; applyK(x); } }); }
 function tc(t){ const lum=h=>{ const n=parseInt(String(h).slice(1),16)||0; return (.2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255))/255; }; return lum(t.color)<.07&&t.alt&&lum(t.alt)>.07?t.alt:t.color; }
 function sheetList(){ const seg=gameSeg(); let list=S.games.filter(g=>g.state===seg).sort((a,b)=>seg==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
   if(!list.some(g=>g.id===S.openGame)){ const o={in:0,pre:1,post:2}; list=[...S.games].sort((a,b)=>o[a.state]-o[b.state]||a.date.localeCompare(b.date)); } return list; }
@@ -1574,7 +1619,7 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
   return h; }
 function gamePage(g,active){
   const pre=g.state==='pre', live=g.state==='in', fin=g.state==='post', A=g.away, H=g.home;
-  const prev=document.querySelector(`.gp[data-gid="${g.id}"]`); const compact=prev&&prev.scrollTop>150;
+  const prev=document.querySelector(`.gp[data-gid="${g.id}"]`); const compact=prev&&prev.scrollTop>150; const pk=(1-pageK(prev)).toFixed(3);
   const tm=t=>`<div class="ht2"><img src="${logoD(t)}" alt="" ${LOGOERR}><b>${esc(t.name)}</b><small>${esc(t.rec)}</small></div>`;
   const when=new Date(g.date);
   const mid=pre?`<b class="hz">${when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</b><small>${when.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}</small>`
@@ -1587,23 +1632,24 @@ function gamePage(g,active){
     if(pre&&(g.odds||g.ou)) mods+=`<section class="mod gm2"><div class="mh2">Betting odds</div><div class="odds"><div><small>Spread</small><b>${esc(g.odds||'—')}</b></div><div><small>Total</small><b>${g.ou!=null?'O/U '+esc(g.ou):'—'}</b></div></div></section>`;
     mods+=`<div class="subt grp">${[['summary','Summary'],['box','Box score'],['plays','Plays'],['inj','Injuries']].map(([k,l])=>`<button data-t="${k}" class="${S.detailTab===k?'on':''}">${l}</button>`).join('')}</div><section class="mod gd">${detailBody(g)}</section>`;
   }
-  return `<section class="gp ${compact?'compact':''}" data-gid="${g.id}" style="--ta:${tc(A)};--th:${tc(H)}">
+  return `<section class="gp sp-page ${active?'act':''} ${compact?'compact':''}" data-gid="${g.id}" style="--ta:${tc(A)};--th:${tc(H)};--pk:${pk}">
     <div class="cbar"><img src="${logoD(A)}" alt="" ${LOGOERR}><div><b class="num">${cmid}</b><small class="${live?'lv':''}">${pre?'':esc(g.detail)}</small></div><img src="${logoD(H)}" alt="" ${LOGOERR}><button class="sx" data-close aria-label="Close">×</button></div>
-    <div class="hero"><div class="hl">NFL</div><button class="sx" data-close aria-label="Close">×</button><div class="hrw">${tm(A)}<div class="hm">${mid}</div>${tm(H)}</div>${g.tv?`<div class="htv">Watch on ${esc(g.tv)}</div>`:''}</div>
-    <div class="gbody">${mods}</div></section>`;
+    <div class="sp-in"><div class="hero"><div class="hl">NFL</div><button class="sx" data-close aria-label="Close">×</button><div class="hrw">${tm(A)}<div class="hm">${mid}</div>${tm(H)}</div>${g.tv?`<div class="htv">Watch on ${esc(g.tv)}</div>`:''}</div>
+    <div class="gbody">${mods}</div></div></section>`;
 }
 function renderDetail(){
   const list=sheetList(); const idx=list.findIndex(g=>g.id===S.openGame); if(idx<0) return closeGame();
-  const dr=$('#dr'); if(!dr.querySelector('.pager')) dr.innerHTML='<div class="sgrab" aria-hidden="true"></div><div class="pager" id="pager"></div>';
+  const dr=$('#dr'); if(!dr.querySelector('.pager')) dr.innerHTML='<div class="sgrab" aria-hidden="true"></div><div class="pager sp-pager" id="pager"></div>';
   const pager=$('#pager'); put(pager,list.map(g=>gamePage(g,g.id===S.openGame)).join(''));
-  if(S.sheetJump){ S.sheetJump=false; pager.scrollLeft=idx*pager.clientWidth; }
+  pager.style.setProperty('--shr',(2*PEEK/Math.max(1,pager.clientWidth)).toFixed(4));
+  if(S.sheetJump){ S.sheetJump=false; pager.scrollLeft=idx*stride(pager); }
   dr.querySelectorAll('.subt button').forEach(b=>b.onclick=()=>{ S.detailTab=b.dataset.t; renderDetail(); });
   dr.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeGame);
 }
 (function sheetGestures(){
   const dr=$('#dr'); let t=null;
-  dr.addEventListener('scroll',e=>{ const pg=e.target; if(pg.classList?.contains('gp')) pg.classList.toggle('compact',pg.scrollTop>150);
-    if(pg.id==='pager'){ clearTimeout(t); t=setTimeout(()=>{ const i=Math.round(pg.scrollLeft/Math.max(1,pg.clientWidth)); const g=sheetList()[i]; if(g&&g.id!==S.openGame){ S.openGame=g.id; renderDetail(); } },110); } },true);
+  dr.addEventListener('scroll',e=>{ const pg=e.target; if(pg.classList?.contains('gp')){ pg.classList.toggle('compact',pg.scrollTop>150); applyK(pg); }
+    if(pg.id==='pager'){ clearTimeout(t); t=setTimeout(()=>{ const i=Math.round(pg.scrollLeft/stride(pg)); const g=sheetList()[i]; if(g&&g.id!==S.openGame){ S.openGame=g.id; settlePager(pg,`[data-gid="${g.id}"]`); renderDetail(); } },110); } },true);
   let y0=null,x0=0,dy=0,t0=0,drag=false;
   dr.addEventListener('touchstart',e=>{ if(!dr.classList.contains('on')) return; const pg=e.target.closest('.gp'); if(pg&&pg.scrollTop>0){ y0=null; return; } y0=e.touches[0].clientY; x0=e.touches[0].clientX; t0=Date.now(); dy=0; drag=false; },{passive:true});
   dr.addEventListener('touchmove',e=>{ if(y0==null) return; const d=e.touches[0].clientY-y0, dx=e.touches[0].clientX-x0;
@@ -1626,7 +1672,7 @@ const menuBlock=e=>{ if(document.body.classList.contains('menu-open')&&!e.target
 document.addEventListener('touchmove',menuBlock,{passive:false}); document.addEventListener('wheel',menuBlock,{passive:false});
 window.addEventListener('scroll',()=>document.body.classList.toggle('scrolled',window.scrollY>6),{passive:true});
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ menu(false); S.view=b.dataset.v; window.scrollTo(0,0); syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); render(); });
-document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]'); if(pf&&pf.dataset.prof){ e.stopPropagation(); openProfile(pf.dataset.prof); return; }
+document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]'); if(pf&&pf.dataset.prof){ e.stopPropagation(); openProfile(pf.dataset.prof,pf); return; }
   const fa=e.target.closest('[data-fall]'); if(fa){ S.filters.clear(); renderPlays(); return; }
   const f=e.target.closest('[data-f]'); if(f){ S.filters.has(f.dataset.f)?S.filters.delete(f.dataset.f):S.filters.add(f.dataset.f); renderPlays(); return; }
   const g=e.target.closest('[data-g]'); if(g) return openGame(g.dataset.g);
