@@ -898,7 +898,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-220254'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261128-220330'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1510,8 +1510,8 @@ function profileHTML(id){
   const snap=st=>st&&st.off_snp!=null&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100)+'%':'–';
   const groups=[]; cols.forEach(c=>{ if(c[0]) groups.push({name:c[0],n:1}); else groups[groups.length-1].n++; });
   let h=`<div class="mhd"><span>${esc(p.first_name)} ${esc(p.last_name)} · ${pos} · ${team}</span><button class="x" data-close aria-label="Close">×</button></div><div class="ppb prof">
-  <div class="phd" style="--tc:${(x=>x?tc(x.t):'#3a3f55')(teamOf(TEAMMAP[team]||team))}"><img class="big${oImg(ownKind(id))}" src="https://sleepercdn.com/content/nfl/players/${id}.jpg" alt="" onerror="this.src='${thumb(id,pos)}'"><img class="tlg" src="${teamLogo(team)}" alt="" ${IMGERR}>
-    <div class="pinfo"><div class="pname${oNm(ownKind(id))}">${esc(p.first_name)} ${esc(p.last_name)} ${inj}</div><div class="psub">${pos} · ${team}${p.number?' · #'+p.number:''}${p.depth_chart_order?' · depth '+p.depth_chart_order:''}${gsNow?' · <span class="'+(gsNow.live?'lv':'')+'">'+esc(gsNow.txt)+'</span>':''}</div>
+  <div class="phd" style="--tc:${(x=>x?tc(x.t):'#3a3f55')(teamOf(TEAMMAP[team]||team))}"><img class="big" src="https://sleepercdn.com/content/nfl/players/${id}.jpg" alt="" onerror="this.src='${thumb(id,pos)}'"><img class="tlg" src="${teamLogo(team)}" alt="" ${IMGERR}>
+    <div class="pinfo"><div class="pname">${esc(p.first_name)} ${esc(p.last_name)} ${inj}</div><div class="psub">${pos} · ${team}${p.number?' · #'+p.number:''}${p.depth_chart_order?' · depth '+p.depth_chart_order:''}${gsNow?' · <span class="'+(gsNow.live?'lv':'')+'">'+esc(gsNow.txt)+'</span>':''}</div>
       <div class="pmeta"><div><b>${p.age??'—'}</b><small>Age</small></div><div><b>${hgt}</b><small>Height</small></div><div><b>${p.weight||'—'}</b><small>lbs</small></div><div><b>${p.years_exp??'—'}</b><small>Exp</small></div><div><b>${esc(p.college||'—')}</b><small>College</small></div></div>
       <div class="prank"><div><b>${ss.pos_rank_ppr?'#'+ss.pos_rank_ppr:'—'}</b><small>${pos} rank · PPR</small></div><div><b>${ss.rank_ppr?'#'+ss.rank_ppr:'—'}</b><small>overall</small></div><div><b>${(ss.pts_ppr||0).toFixed(1)}</b><small>PPR pts</small></div><div><b>${ss.gp?((ss.pts_ppr||0)/ss.gp).toFixed(1):'—'}</b><small>per game</small></div><div class="bd">${badges}</div></div>
       ${p.injury_notes?`<div class="pnote">${esc(p.injury_notes)}</div>`:''}
