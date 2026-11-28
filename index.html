@@ -616,6 +616,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 <aside class="dr" id="dr" aria-label="Game detail"></aside>
 <div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
 
+<script src="vendor/idiomorph.min.js"></script>
 <script>
 /* =====================================================================
    NFL Sunday Desk — single-file live dashboard
@@ -629,6 +630,8 @@ const SLEEPER_MS = 30000; // fantasy + usage + top scorers
 const SCORING = {pass_yd:.04,pass_td:4,pass_int:-1,rush_yd:.1,rush_td:6,rec:1,rec_yd:.1,rec_td:6,fum_lost:-2,ret_td:6,fg:3,xp:1};
 const TEAMMAP = {WAS:'WSH'};           // Sleeper -> ESPN
 const $ = s=>document.querySelector(s);
+// Patch a container's children in place (keeps scroll, focus, running transitions); falls back to innerHTML.
+function put(el,html){ if(!el) return; if(window.Idiomorph){ try{ Idiomorph.morph(el,html,{morphStyle:'innerHTML'}); return; }catch(e){ console.warn('morph failed',e); } } el.innerHTML=html; }
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const S = {
@@ -922,7 +925,7 @@ function renderGames(){
   let h='';
   for(const [name,list] of groups){ if(!list.length) continue;
     h+=`<div class="sect">${name} <span>${list.length} game${list.length>1?'s':''}</span></div><div class="grid">${list.map(gameCard).join('')}</div>`; }
-  $('#v-games').innerHTML=matchupStrip()+(h||'<div class="empty">No games on today\'s scoreboard.</div>');
+  put($('#v-games'),matchupStrip()+(h||'<div class="empty">No games on today\'s scoreboard.</div>'));
 }
 function gameCard(g){
   const q=Math.max(4,g.home.ls.length,g.away.ls.length);
@@ -953,7 +956,7 @@ function renderPlays(){
   }
   const list=S.plays.filter(p=>!S.filters.size||p.tags.some(t=>S.filters.has(t))).filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
   h+=`<div class="mseg"><button data-ms="feed" class="${S.mseg!=='tops'?'on':''}">Feed</button><button data-ms="tops" class="${S.mseg==='tops'?'on':''}">Top scorers</button></div><div class="bp2 ${S.mseg==='tops'?'show-tops':''}"><div class="feed">${list.length?list.map(bigPlay).join(''):'<div class="empty">Nothing yet — plays show up here as they happen.</div>'}</div><aside class="tops">${topScorers()}</aside></div>`;
-  $('#v-plays').innerHTML=h; wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
+  put($('#v-plays'),h); wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
   S.plays.forEach(p=>S.seen.add(p.id)); $('#cnt-plays').textContent='';
 }
 S.topPos='ALL'; S.topKey=localStorage.getItem('topKey')||'pts_ppr';
@@ -1015,7 +1018,7 @@ function renderAllPlaysInto(head,topsY){
   h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${p.g.away.logo}" alt="" ${IMGERR}><img src="${p.g.home.logo}" alt="" ${IMGERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
   if(list.length>S.ap.limit) h+=`<div style="text-align:center;padding:14px"><button class="tbtn" id="apmore">Show ${Math.min(60,list.length-S.ap.limit)} more</button></div>`;
   h=h.replace('<div class="feed apf">','<div class="mseg"><button data-ms="feed" class="'+(S.mseg!=='tops'?'on':'')+'">Feed</button><button data-ms="tops" class="'+(S.mseg==='tops'?'on':'')+'">Top scorers</button></div><div class="bp2 '+(S.mseg==='tops'?'show-tops':'')+'"><div class="feed apf">')+`<aside class="tops">${topScorers()}</aside></div>`;
-  $('#v-plays').innerHTML=h; wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
+  put($('#v-plays'),h); wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
   document.querySelectorAll('[data-ag]').forEach(b=>b.onclick=()=>{ S.ap.game=b.dataset.ag; S.ap.limit=60; renderPlays(); });
   const m=$('#apmore'); if(m) m.onclick=()=>{ S.ap.limit+=60; renderPlays(); };
   S.plays.forEach(p=>S.seen.add(p.id)); $('#cnt-plays').textContent='';
@@ -1123,7 +1126,7 @@ function involved(text){ // flag my / opponent players named in the play text (i
 function renderFantasy(){
   const sl=S.sleeper; let h='';
   h+=`<div class="setting"><span>Sleeper username</span><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="tbtn" style="background:var(--btn);color:var(--btnfg);border-color:var(--btn)" id="slpgo">Load</button><span class="note" style="margin:0">Leagues, rosters and matchups come from Sleeper. Points use each league's own scoring. ESPN leagues need a login, so they aren't pulled in; the leaderboard below is standard PPR.</span></div>`;
-  if(!sl.user){ h+='<div class="empty">Enter a Sleeper username to load leagues.</div>'; $('#v-fantasy').innerHTML=h; wireFantasy(); return; }
+  if(!sl.user){ h+='<div class="empty">Enter a Sleeper username to load leagues.</div>'; put($('#v-fantasy'),h); wireFantasy(); return; }
   h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)} <span style="opacity:.6;font-weight:500">${{pts_ppr:'PPR',pts_half_ppr:'½ PPR',pts_std:'Std'}[scoreKey(l)]}</span></button>`).join('')}</div>`;
   const d=sl.data[sl.league];
   if(d){
@@ -1145,7 +1148,7 @@ function renderFantasy(){
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   rows.sort((a,b)=>(b[S.lbSort]??-1)-(a[S.lbSort]??-1));
   h+=`<div style="overflow:auto"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?' ▾':''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
-  $('#v-fantasy').innerHTML=h; wireFantasy();
+  put($('#v-fantasy'),h); wireFantasy();
 }
 function teamName(d,r){ if(!r) return '—'; const u=d.users.find(u=>u.user_id===r.owner_id); return u?.metadata?.team_name||u?.display_name||'Team '+r.roster_id; }
 function sideCard(d,r,m,me){
@@ -1224,7 +1227,7 @@ function renderProfile(){
     return `<tr class="${bye?'bye':''} ${st?'played':''} ${live?'live':''}"><td>${r.w}</td><td>${bye?(season===sl.season?'BYE':'DNP'):esc(opp)}</td><td class="mu">${pr?fmt(pr.stats?.pts_ppr):'–'}</td><td class="fp">${st?fmt(st.pts_ppr):'–'}</td><td>${snap(st)}</td>${cols.map(c=>`<td>${st?fmt(st[c[1]]):'–'}</td>`).join('')}</tr>`; }).join('')}
   </tbody></table></div>
   <div class="note">Stats and projections from Sleeper. Fantasy points shown in standard PPR; your leagues' own scoring is applied in the matchup views.</div></div>`;
-  const box=$('#mbox'); const sc=box.querySelector('.mscroll')?.scrollTop||0; box.innerHTML=h; box.querySelector('.mscroll').scrollTop=sc;
+  const box=$('#mbox'); const sc=box.querySelector('.mscroll')?.scrollTop||0; put(box,h); box.querySelector('.mscroll').scrollTop=sc;
   $('#mx').onclick=closeModal; box.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{ S.prof.season=b.dataset.ps; try{ await loadProfile(id,S.prof.season); }catch(e){} renderProfile(); });
 }
 function openMatchup(mid){ S.openMu={league:S.sleeper.league,mid}; renderModal(); }
@@ -1242,7 +1245,7 @@ function renderModal(){
 $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
 function wireFantasy(){
   const su=$('#slpuser'); if(su){ su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
-  $('#slpgo')?.addEventListener('click',async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
+  const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
   document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ S.lbPos=b.dataset.p; render(); });
   document.querySelectorAll('.lb th[data-s]').forEach(t=>t.onclick=()=>{ S.lbSort=t.dataset.s; render(); });
@@ -1338,7 +1341,7 @@ function renderDetail(){
     h+=sm.injuries.map(t=>`<div class="h">${t.team}</div>`+(t.list.length?t.list.map(i=>`<div class="dv"><span><b class="${oNm(ownKind(idByName(i.name)))}">${esc(i.name)}</b> <small>${i.pos||''}</small></span><span class="res">${esc(i.status)}</span></div>`).join(''):'<div class="note">No listed injuries.</div>')).join('')||'<div class="note">No injury report available.</div>';
   }
   h+='</div>';
-  const dr=$('#dr'); const scroll=dr.querySelector('.dbody')?.scrollTop||0; dr.innerHTML=h; dr.querySelector('.dbody').scrollTop=scroll;
+  const dr=$('#dr'); const scroll=dr.querySelector('.dbody')?.scrollTop||0; put(dr,h); dr.querySelector('.dbody').scrollTop=scroll;
   $('#dx').onclick=closeGame; dr.querySelectorAll('.subt button').forEach(b=>b.onclick=()=>{S.detailTab=b.dataset.t;renderDetail();});
 }
 
