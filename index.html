@@ -631,7 +631,7 @@ const $ = s=>document.querySelector(s);
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const S = {
-  view:'games', games:[], summaries:{}, plays:[], seen:new Set(), filters:new Set(['TD','FG','TO','BIG','INJ','RZ']),
+  view:'games', games:[], summaries:{}, plays:[], seen:new Set(), filters:new Set(),
   openGame:null, detailTab:'summary',
   sleeper:{user:null,username:localStorage.getItem('slp_user')||'brendanbhambri',leagues:[],league:null,data:{},stats:null,proj:null,players:{},week:null,season:null},
   lbPos:'ALL', lbSort:'pts_ppr', lbQ:'', showBench:false, timer:null, busy:false, err:null, lastOk:null
@@ -639,9 +639,9 @@ const S = {
 
 /* ---------------- UI state persistence ---------------- */
 const UI_KEYS=['view','filters','lbPos','lbSort','showBench','detailTab','topPos','topKey','apGame'];
-function saveUI(){ try{ localStorage.setItem('ui',JSON.stringify({view:S.view,filters:[...S.filters],lbPos:S.lbPos,lbSort:S.lbSort,showBench:S.showBench,detailTab:S.detailTab,topPos:S.topPos,topKey:S.topKey,apGame:S.ap?.game,seen:[...S.seen].slice(-2000)})); }catch(e){} }
+function saveUI(){ try{ localStorage.setItem('ui',JSON.stringify({view:S.view,pf:[...S.filters],lbPos:S.lbPos,lbSort:S.lbSort,showBench:S.showBench,detailTab:S.detailTab,topPos:S.topPos,topKey:S.topKey,apGame:S.ap?.game,seen:[...S.seen].slice(-2000)})); }catch(e){} }
 function restoreUI(){ let u=null; try{ u=JSON.parse(localStorage.getItem('ui')||'null'); }catch(e){} if(!u) return;
-  if(u.view) S.view=u.view; if(Array.isArray(u.filters)) S.filters=new Set(u.filters); if(u.lbPos) S.lbPos=u.lbPos; if(u.lbSort) S.lbSort=u.lbSort; if(u.showBench!=null) S.showBench=u.showBench; if(u.detailTab) S.detailTab=u.detailTab;
+  if(u.view) S.view=u.view; if(Array.isArray(u.pf)) S.filters=new Set(u.pf); if(u.lbPos) S.lbPos=u.lbPos; if(u.lbSort) S.lbSort=u.lbSort; if(u.showBench!=null) S.showBench=u.showBench; if(u.detailTab) S.detailTab=u.detailTab;
   if(u.topPos) S.topPos=u.topPos; if(u.topKey) S.topKey=u.topKey; if(u.apGame&&S.ap) S.ap.game=u.apGame;
   if(Array.isArray(u.seen)) S.seen=new Set(u.seen);
 }
@@ -943,12 +943,12 @@ function renderPlays(){
   const myCnt=S.sleeper.mine?Object.keys(S.sleeper.mine).length:0;
   let h=`<div class="filt pmode"><span class="grp"><button data-pm="big" class="${S.pmode==='big'?'on':''}">Big plays</button><button data-pm="all" class="${S.pmode==='all'?'on':''}">All plays</button></span><button data-pmine="1" class="${S.pmine?'on':''}" ${myCnt?'':'disabled'}>★ My players</button></div>`;
   if(S.pmode==='all'){ renderAllPlaysInto(h,topsY); return; }
-  h+=`<div class="filt">${['TD','FG','TO','BIG','INJ','RZ'].map(t=>`<button data-f="${t}" class="${on(t)}">${TAGN[t]}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Newest first, across all games. Click a play to open the game.</span></div>`;
-  if(S.filters.has('RZ')){
+  h+=`<div class="filt"><button data-fall="1" class="${S.filters.size?'':'on'}">All</button>${['TD','FG','TO','BIG','INJ','RZ'].map(t=>`<button data-f="${t}" class="${on(t)}">${TAGN[t]}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Newest first, across all games. Pick one or more types to narrow the feed; All shows everything.</span></div>`;
+  if(!S.filters.size||S.filters.has('RZ')){
     const rz=S.games.filter(g=>g.state==='in'&&(g.sit.rz||S.summaries[g.id]?.current&&yardsToGoal(S.summaries[g.id].current)<=20));
     if(rz.length) h+=`<div class="sect">In the red zone now</div><div class="rzlive">${rz.map(g=>{const d=S.summaries[g.id]?.current;const off=g.sit.possId===g.home.id?g.home:g.away;return `<div class="rzc" data-g="${g.id}"><b>${off.abbr}</b> ${g.sit.down?esc(g.sit.down)+' at '+esc(g.sit.pos):'in the red zone'} <small>${g.away.abbr} ${g.away.score}–${g.home.score} ${g.home.abbr} · ${g.detail}${d?' · '+esc(d.description):''}</small></div>`}).join('')}</div>`;
   }
-  const list=S.plays.filter(p=>p.tags.some(t=>S.filters.has(t))).filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
+  const list=S.plays.filter(p=>!S.filters.size||p.tags.some(t=>S.filters.has(t))).filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
   h+=`<div class="mseg"><button data-ms="feed" class="${S.mseg!=='tops'?'on':''}">Feed</button><button data-ms="tops" class="${S.mseg==='tops'?'on':''}">Top scorers</button></div><div class="bp2 ${S.mseg==='tops'?'show-tops':''}"><div class="feed">${list.length?list.map(bigPlay).join(''):'<div class="empty">Nothing yet — plays show up here as they happen.</div>'}</div><aside class="tops">${topScorers()}</aside></div>`;
   $('#v-plays').innerHTML=h; wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
   S.plays.forEach(p=>S.seen.add(p.id)); $('#cnt-plays').textContent='';
@@ -1291,6 +1291,7 @@ const VT={games:'Games',plays:'Plays',fantasy:'Fantasy',updates:'Updates'};
 function syncTabs(){ document.querySelectorAll('.tabs button').forEach(x=>{ const on=x.dataset.v===S.view; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); $('#vt').textContent=VT[S.view]||'Games'; }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ S.view=b.dataset.v; syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); render(); });
 document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]'); if(pf&&pf.dataset.prof){ e.stopPropagation(); openProfile(pf.dataset.prof); return; }
+  const fa=e.target.closest('[data-fall]'); if(fa){ S.filters.clear(); renderPlays(); return; }
   const f=e.target.closest('[data-f]'); if(f){ S.filters.has(f.dataset.f)?S.filters.delete(f.dataset.f):S.filters.add(f.dataset.f); renderPlays(); return; }
   const g=e.target.closest('[data-g]'); if(g) return openGame(g.dataset.g);
   const lg=e.target.closest('[data-lg]'); if(lg){ S.sleeper.league=lg.dataset.lg; localStorage.setItem('slp_league',lg.dataset.lg); document.querySelector('.tabs button[data-v=fantasy]').click(); } });
