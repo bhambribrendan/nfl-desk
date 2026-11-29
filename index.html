@@ -1021,7 +1021,8 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 /* ===== ownership colors (Nov 29 2026): soft blue = my starter, soft white = opponent's starter, dim gray = neither; 20+ yards = light gray ===== */
 /* C) neutral: mine = bright, prominent white highlight; opponent = softer white; neither = dim gray (no hues) */
 .chip{background:rgba(255,255,255,.05);color:var(--mute)}
-.chip.me{background:rgba(125,184,255,.2);color:#A9D0FF;font-weight:600;box-shadow:none}
+.chip.me{background:rgba(125,184,255,.2);color:#A9D0FF;font-weight:700;box-shadow:none}
+.chip.opp,.chip:not(.me):not(.opp){font-weight:500}
 .chip.opp{background:rgba(255,255,255,.11);color:rgba(255,255,255,.88);font-weight:500}
 img.o-me{box-shadow:0 0 0 2px rgba(125,184,255,.75)}
 img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
@@ -1064,7 +1065,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-050951'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-051030'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
