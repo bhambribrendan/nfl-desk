@@ -1065,7 +1065,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-145650'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-150021'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1697,9 +1697,6 @@ function prefetchMatchupNews(){ // fetch news for everyone in the shown matchup,
 function newsAgo(t){ if(!t) return ''; const m=Math.round((Date.now()-t)/60000); return m<60?`${Math.max(1,m)}m ago`:m<1440?`${Math.round(m/60)}h ago`:m<10080?`${Math.round(m/1440)}d ago`:new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); }
 function newsHTML(id){
   const n=S.news[id];
-  if(/[?&]newsdebug/.test(location.search)||sessionStorage.getItem('newsdebug')){ try{ sessionStorage.setItem('newsdebug','1'); }catch(e){} // hidden diagnostic: ?newsdebug
-    const d=n?.dbg; const lines=!d?['Looking up… (espn id '+(espnIdOf(id)||'not known yet')+')']:d.err?['ESPN id '+(d.eid||'—')+' · '+d.err]:['ESPN id '+d.eid+' · last name "'+d.last+'" · '+d.raw.length+' item(s) from ESPN, '+(n.items?.length||0)+' kept',...d.raw.map(r=>`${r.named?'✓':'✗ no name'} ${r.len>1500?'✗ too long ':''}(${r.len} chars) ${r.h}`)];
-    return `<div class="pnews"><div class="pnh">News debug</div><div class="nwi" style="font-size:12px;line-height:1.4;color:var(--ink2)">${lines.map(l=>`<div style="margin-bottom:6px">${esc(l)}</div>`).join('')}</div></div>`+(n?.items?.length?newsHTMLcore(id,n):''); }
   if(n&&!n.loading&&!n.items?.length) return ''; // nothing to show (no ESPN match or no short notes)
   return newsHTMLcore(id,n); }
 function newsHTMLcore(id,n){
