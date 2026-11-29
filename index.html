@@ -1065,7 +1065,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-145354'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-145650'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1655,11 +1655,27 @@ async function openProfile(id,src){
 }
 /* ---------------- player news (ESPN fantasy news feed, per player) ---------------- */
 S.news={}; S.newsOpen=new Set();
-function espnIdOf(id){ const v=S.prof.cache[id]?.espn_id||S.sleeper.players[id]?.espn; return v?String(v):null; }
+// ESPN athlete ids: Sleeper rarely has them, so fall back to ESPN's own team rosters, matched by name (cached 7 days)
+S.espnIdx=(()=>{ try{ const c=JSON.parse(localStorage.getItem('espnIdx')||'null'); if(c&&Date.now()-c.t<7*864e5) return c; }catch(e){} return {t:Date.now(),m:{},n:{},teams:{}}; })(); S.rosterReq={};
+const plTeam=id=>{ const t=S.prof.cache[id]?.team||S.sleeper.players[id]?.team; return t?(TEAMMAP[t]||t):''; };
+const plName=id=>{ const c=S.prof.cache[id]; return c?.first_name?c.first_name+' '+c.last_name:(S.sleeper.players[id]?.name||''); };
+function espnIdOf(id){ const v=S.prof.cache[id]?.espn_id||S.sleeper.players[id]?.espn; if(v) return String(v); const k=normName(plName(id)); if(!k) return null; return S.espnIdx.m[k+'|'+plTeam(id)]||S.espnIdx.n[k]||null; }
+async function ensureEspnId(id){
+  const have=espnIdOf(id); if(have) return have; const pos=S.prof.cache[id]?.position||S.sleeper.players[id]?.pos; if(pos==='DEF') return null;
+  const team=plTeam(id); if(!team||S.espnIdx.teams[team]) return null; // roster already indexed: player just isn't on it
+  if(!S.rosterReq[team]) S.rosterReq[team]=getJSON(`${ESPN}/teams/${team.toLowerCase()}/roster`).then(j=>{
+      const list=[]; for(const g of (j.athletes||[])){ if(g&&Array.isArray(g.items)) list.push(...g.items); else if(g?.id) list.push(g); }
+      for(const a of list){ const k=normName(a.fullName||a.displayName||''); if(!k||!a.id) continue; S.espnIdx.m[k+'|'+team]=String(a.id); S.espnIdx.n[k]=S.espnIdx.n[k]||String(a.id); }
+      S.espnIdx.teams[team]=Date.now(); try{ localStorage.setItem('espnIdx',JSON.stringify(S.espnIdx)); }catch(e){}
+    }).catch(e=>{ console.warn('ESPN roster failed',team,e); }).finally(()=>{ delete S.rosterReq[team]; });
+  await S.rosterReq[team]; return espnIdOf(id);
+}
 const plain=t=>{ try{ return (new DOMParser().parseFromString(String(t||''),'text/html').body.textContent||'').replace(/\s+/g,' ').trim(); }catch(e){ return String(t||''); } }; // DOMParser never runs scripts/handlers
 async function loadNews(id){
-  const eid=espnIdOf(id); if(!eid) return; const n=S.news[id]; if(n&&(n.loading||Date.now()-n.at<5*60000)) return;
+  const n=S.news[id]; if(n&&(n.loading||Date.now()-n.at<5*60000)) return;
   S.news[id]={...(n||{}),loading:true,at:n?.at||0};
+  const eid=espnIdOf(id)||await ensureEspnId(id);
+  if(!eid){ S.news[id]={items:[],at:Date.now(),dbg:{err:'not found on ESPN roster ('+(plTeam(id)||'no team')+')'}}; if(S.prof.open) renderProfile(); return; }
   try{ const j=await getJSON(`https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?limit=6&playerId=${eid}`);
     // keep only short player notes about THIS player: the feed also carries full columns ("Fantasy buzz: …") that mention him in passing
     const last=String(S.prof.cache[id]?.last_name||pname(id).split(' ').slice(1).join(' ')||'').replace(/[,.]?\s+(jr|sr|ii|iii|iv|v)\.?$/i,'').trim().toLowerCase(); // 'Rodriguez Jr.' -> 'rodriguez'
@@ -1676,15 +1692,15 @@ async function loadNews(id){
 function newsDot(id){ const t=S.news[id]?.items?.[0]?.t; return t&&Date.now()-t<864e5?'<i class="ndot" title="News in the last 24 hours"></i>':''; } // tiny dot: player has news from the last 24h
 function prefetchMatchupNews(){ // fetch news for everyone in the shown matchup, 3 at a time, refreshed every 15 min
   const h=document.querySelector('#v-fantasy .h2h'); if(!h) return; const ids=[...new Set([...(h.dataset.la||'').split(','),...(h.dataset.lb||'').split(',')])].filter(Boolean);
-  const due=ids.filter(id=>espnIdOf(id)&&!(S.news[id]&&(S.news[id].loading||Date.now()-S.news[id].at<15*60000)));
+  const due=ids.filter(id=>S.sleeper.players[id]?.pos!=='DEF'&&!(S.news[id]&&(S.news[id].loading||Date.now()-S.news[id].at<15*60000)));
   if(!due.length) return; let i=0; const next=()=>{ const id=due[i++]; if(id) loadNews(id).finally(next); }; next(); next(); next(); }
 function newsAgo(t){ if(!t) return ''; const m=Math.round((Date.now()-t)/60000); return m<60?`${Math.max(1,m)}m ago`:m<1440?`${Math.round(m/60)}h ago`:m<10080?`${Math.round(m/1440)}d ago`:new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); }
 function newsHTML(id){
   const n=S.news[id];
   if(/[?&]newsdebug/.test(location.search)||sessionStorage.getItem('newsdebug')){ try{ sessionStorage.setItem('newsdebug','1'); }catch(e){} // hidden diagnostic: ?newsdebug
-    const d=n?.dbg; const lines=!espnIdOf(id)?['No ESPN id for this player (Sleeper espn_id missing)']:!d?['Not fetched yet (espn id '+espnIdOf(id)+')']:d.err?['ESPN id '+d.eid+' · request failed: '+d.err]:['ESPN id '+d.eid+' · last name "'+d.last+'" · '+d.raw.length+' item(s) from ESPN, '+(n.items?.length||0)+' kept',...d.raw.map(r=>`${r.named?'✓':'✗ no name'} ${r.len>1500?'✗ too long ':''}(${r.len} chars) ${r.h}`)];
+    const d=n?.dbg; const lines=!d?['Looking up… (espn id '+(espnIdOf(id)||'not known yet')+')']:d.err?['ESPN id '+(d.eid||'—')+' · '+d.err]:['ESPN id '+d.eid+' · last name "'+d.last+'" · '+d.raw.length+' item(s) from ESPN, '+(n.items?.length||0)+' kept',...d.raw.map(r=>`${r.named?'✓':'✗ no name'} ${r.len>1500?'✗ too long ':''}(${r.len} chars) ${r.h}`)];
     return `<div class="pnews"><div class="pnh">News debug</div><div class="nwi" style="font-size:12px;line-height:1.4;color:var(--ink2)">${lines.map(l=>`<div style="margin-bottom:6px">${esc(l)}</div>`).join('')}</div></div>`+(n?.items?.length?newsHTMLcore(id,n):''); }
-  if(!espnIdOf(id)) return '';
+  if(n&&!n.loading&&!n.items?.length) return ''; // nothing to show (no ESPN match or no short notes)
   return newsHTMLcore(id,n); }
 function newsHTMLcore(id,n){
   if(!n||(n.loading&&!n.items)) return `<div class="pnews"><div class="pnh">News</div><div class="nwi nwsk"><div class="gskel"><i style="width:100%"></i><i style="width:70%"></i></div><div class="gskel nwsk2"><i style="width:96%"></i><i style="width:88%"></i><i style="width:60%"></i></div><div class="gskel"><i style="width:60px"></i></div></div></div>`;
