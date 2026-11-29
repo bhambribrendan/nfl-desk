@@ -1027,13 +1027,21 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .bp.BIG::before{background:rgba(255,255,255,.55)}
 .n-opp,.n-opp b{color:rgba(255,255,255,.88)!important}
 
-/* Fantasy Top scorers: only the player's name ("J. Gibbs") is pinned; all stats scroll sideways. No rubber-band past the edges. */
+/* Fantasy Top scorers: pinned player column (rank, photo, name, position); while scrolled sideways it compacts to photo + last name. No rubber-band past the edges. */
 .lbwrap{overflow:auto;background:#0e121c;overscroll-behavior:none}
 .lbwrap table.lb{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;overflow:visible!important} /* table overflow:hidden would break the pinned column */
 .lbwrap .lb th,.lbwrap .lb td{white-space:nowrap}
-.lbwrap .lb th:first-child,.lbwrap .lb td.lbn{position:sticky;left:0;z-index:2;background:#0e121c!important;box-shadow:6px 0 8px -6px rgba(0,0,0,.6);padding-left:14px;text-align:left;width:128px;min-width:128px;max-width:128px;overflow:hidden;text-overflow:ellipsis}
-.lbwrap .lb td.lbn b{font-weight:600}
-.lbwrap .lb td.lbp{color:var(--mute);text-align:left}
+.lbwrap .lb th:first-child,.lbwrap .lb td.lbn{position:sticky;left:0;z-index:2;background:#0e121c!important;box-shadow:6px 0 8px -6px rgba(0,0,0,.6);text-align:left;width:218px;min-width:218px;max-width:218px;padding-left:12px}
+.lbwrap .lb td.lbn{overflow:hidden}
+.lbi{display:flex;align-items:center;gap:9px;min-width:0}
+.lbn .rk{flex:none;width:20px;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.lbn img{flex:none;width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--surf3)}
+.lbn b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lbn .ps{flex:none;color:var(--mute);font-size:13px;margin-left:auto;padding-right:6px}
+.lbn .sn{display:none}
+#v-fantasy.lbsx .lbwrap .lb th:first-child,#v-fantasy.lbsx .lbwrap .lb td.lbn{width:128px;min-width:128px;max-width:128px}
+#v-fantasy.lbsx .lbn .rk,#v-fantasy.lbsx .lbn .fn,#v-fantasy.lbsx .lbn .ps{display:none}
+#v-fantasy.lbsx .lbn .sn{display:block}
 .lbwrap .lb thead th{background:#141a26!important;z-index:3}
 .lbwrap .lb thead th:first-child{z-index:4}
 .lbwrap .lb th[data-s]{cursor:pointer}
@@ -1080,7 +1088,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-153250'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-154401'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1607,8 +1615,7 @@ function renderFantasy(){
   const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st.pts_ppr||0,proj:sl.projById?.[r.player_id]?.stats?.pts_ppr,snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
-  const shortNm=r=>{ if(r.pos==='DEF') return esc(r.name.split(' ').pop()); const n=r.name.split(' '); return esc(n.length>1?n[0][0]+'. '+n.slice(1).join(' '):r.name); };
-  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th><th>Pos</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map(r=>`<tr data-prof="${r.id}"><td class="lbn"><b class="${oNm(ownKind(r.id))}">${shortNm(r)}</b></td><td class="lbp">${r.pos}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
+  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=ownKind(r.id);return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
   h+=`<div class="sect">Sleeper account</div>`+setting;
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
@@ -1821,7 +1828,8 @@ $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal()
 function sizeBoard(){ // Top scorers: show 15 rows, scroll the rest inside the pill
   const w=document.querySelector('.lbwrap'); if(!w) return; const rows=w.querySelectorAll('tbody tr'), hd=w.querySelector('thead');
   if(rows.length<=15){ S.lbMaxH=''; w.style.maxHeight=''; return; } if(S.lbMaxH) return; const top=hd?hd.offsetHeight:0; const h=top+rows[15].offsetTop-rows[0].offsetTop; if(h<=top) return; S.lbMaxH=h+'px'; w.style.maxHeight=S.lbMaxH; }
-function wireFantasy(){ requestAnimationFrame(sizeBoard); const lm=$('#lbmore'); if(lm) lm.onclick=()=>{ S.lbLimit=(S.lbLimit||50)+50; render(); };
+function wireFantasy(){ requestAnimationFrame(sizeBoard);
+  const lw=document.querySelector('.lbwrap'); if(lw&&!lw._sx){ lw._sx=1; lw.addEventListener('scroll',()=>$('#v-fantasy').classList.toggle('lbsx',lw.scrollLeft>4),{passive:true}); } // compact name column while scrolled sideways const lm=$('#lbmore'); if(lm) lm.onclick=()=>{ S.lbLimit=(S.lbLimit||50)+50; render(); };
   const su=$('#slpuser'); if(su){ su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
