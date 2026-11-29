@@ -1065,7 +1065,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-144940'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-145225'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1662,7 +1662,7 @@ async function loadNews(id){
   S.news[id]={...(n||{}),loading:true,at:n?.at||0};
   try{ const j=await getJSON(`https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?limit=6&playerId=${eid}`);
     // keep only short player notes about THIS player: the feed also carries full columns ("Fantasy buzz: …") that mention him in passing
-    const last=String(S.prof.cache[id]?.last_name||pname(id).split(' ').slice(-1)[0]||'').toLowerCase();
+    const last=String(S.prof.cache[id]?.last_name||pname(id).split(' ').slice(1).join(' ')||'').replace(/[,.]?\s+(jr|sr|ii|iii|iv|v)\.?$/i,'').trim().toLowerCase(); // 'Rodriguez Jr.' -> 'rodriguez'
     const clip=t=>{ if(t.length<=700) return t; const cut=t.slice(0,700); const k=cut.lastIndexOf('. '); return (k>350?cut.slice(0,k+1):cut.replace(/\s+\S*$/,'')+'…'); };
     const items=(j.feed||[]).map(x=>({id:String(x.id||x.headline||'').slice(0,80),sum:plain(x.headline||x.title),ana:plain(x.story||x.description),t:Date.parse(x.published||x.lastModified||0)||0}))
       .filter(x=>(x.sum||x.ana)&&x.ana.length<=1500&&(!last||x.sum.toLowerCase().includes(last)))
