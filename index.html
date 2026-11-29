@@ -1027,19 +1027,19 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .bp.BIG::before{background:rgba(255,255,255,.55)}
 .n-opp,.n-opp b{color:rgba(255,255,255,.88)!important}
 
-/* Fantasy Top scorers: scroll sideways for every stat; rank + player column and header stay pinned */
-.lbwrap{overflow:auto;background:#0e121c}
-.lbwrap table.lb{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;overflow:visible!important} /* overflow:hidden on the table would trap the sticky columns */
+/* Fantasy Top scorers: only the player's name ("J. Gibbs") is pinned; all stats scroll sideways. No rubber-band past the edges. */
+.lbwrap{overflow:auto;background:#0e121c;overscroll-behavior:none}
+.lbwrap table.lb{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;overflow:visible!important} /* table overflow:hidden would break the pinned column */
 .lbwrap .lb th,.lbwrap .lb td{white-space:nowrap}
-.lbwrap .lb th:nth-child(1),.lbwrap .lb td:nth-child(1){position:sticky;left:0;z-index:2;width:38px;min-width:38px;background:#0e121c}
-.lbwrap .lb th:nth-child(2),.lbwrap .lb td:nth-child(2){position:sticky;left:38px;z-index:2;background:#0e121c;box-shadow:6px 0 8px -6px rgba(0,0,0,.6)}
-.lbwrap .lb td:nth-child(2){width:180px;min-width:180px;max-width:180px}
-@media (max-width:700px){ .lbwrap .lb td:nth-child(2) .tl{display:none} } /* phone: give the pinned name room; team shows in the Game column */
-.lbwrap .lb thead th{background:#141a26;z-index:3}
-.lbwrap .lb thead th:nth-child(1),.lbwrap .lb thead th:nth-child(2){z-index:4}
+.lbwrap .lb th:first-child,.lbwrap .lb td.lbn{position:sticky;left:0;z-index:2;background:#0e121c!important;box-shadow:6px 0 8px -6px rgba(0,0,0,.6);padding-left:14px;text-align:left;width:128px;min-width:128px;max-width:128px;overflow:hidden;text-overflow:ellipsis}
+.lbwrap .lb td.lbn b{font-weight:600}
+.lbwrap .lb td.lbp{color:var(--mute);text-align:left}
+.lbwrap .lb thead th{background:#141a26!important;z-index:3}
+.lbwrap .lb thead th:first-child{z-index:4}
 .lbwrap .lb th[data-s]{cursor:pointer}
 .lbwrap .lb th.on{color:#fff}
-@media (hover:none){ .lbwrap .lb tr[data-prof]:active td{background:#171c28} }
+.lbwrap .lb tr[data-prof]:hover td:not(.lbn),.lbwrap .lb tr[data-prof]:active td:not(.lbn){background:transparent}
+@media (hover:none){ .lbwrap .lb tr[data-prof]:active td.lbn{background:#171c28!important} }
 
 /* perf: let the browser skip layout/paint for offscreen heavy sections */
 .allm,.inj,.lbwrap,.feed>.bp{content-visibility:auto;contain-intrinsic-size:auto 600px}
@@ -1080,7 +1080,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-152514'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-153250'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1607,7 +1607,8 @@ function renderFantasy(){
   const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st.pts_ppr||0,proj:sl.projById?.[r.player_id]?.stats?.pts_ppr,snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
-  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img loading="lazy" decoding="async" class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
+  const shortNm=r=>{ if(r.pos==='DEF') return esc(r.name.split(' ').pop()); const n=r.name.split(' '); return esc(n.length>1?n[0][0]+'. '+n.slice(1).join(' '):r.name); };
+  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th><th>Pos</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map(r=>`<tr data-prof="${r.id}"><td class="lbn"><b class="${oNm(ownKind(r.id))}">${shortNm(r)}</b></td><td class="lbp">${r.pos}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
   h+=`<div class="sect">Sleeper account</div>`+setting;
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
