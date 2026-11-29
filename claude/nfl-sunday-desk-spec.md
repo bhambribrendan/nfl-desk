@@ -38,6 +38,7 @@ Removed: Updates tab (Nov 28 2026, folded into Fantasy → Injury news), Usage/t
 - Content sits in rounded "modules" (`--mod`, 22px radius, hairline highlight). Content cards are translucent but not backdrop-blurred (over a smooth gradient blur looks the same and costs scroll performance); blur is reserved for the header when scrolled, the menu pill and menu, and sheets.
 - Motion: spring easing via CSS `linear()` (`--spring`), used for the menu open/close.
 - No instructional notes anywhere (box-score/projection legends, "Newest first…", scoring explanations and the player-card footnote were removed). Section headers carry no instructional subtitles ("click one to open it", "your starters and your opponents'" were removed); only factual tags like "Week 12".
+- Projections are never labeled "proj": everywhere a score has a projection, the score is big and bold and the projection is a small, subtle number under it (My matchups, the Fantasy header, player rows, All matchups).
 - Horizontal scrollers (league tabs, My matchups cards, filter chips) never show a scrollbar.
 - Touch feedback: on touch screens (`@media (hover:none)`) tappable cards and rows only highlight while pressed (`:active`), never a sticky `:hover` highlight that stays after lifting the finger; desktop keeps hover.
 - Selected segmented/chip states are white-on-glass, not the old indigo tint.

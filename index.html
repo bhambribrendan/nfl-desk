@@ -1010,6 +1010,13 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 /* tiny "has news in the last 24h" dot after a player's name in the matchup */
 .hp .nm .ndot{flex:none;width:5px;height:5px;border-radius:50%;background:#5aa9ff;align-self:center;margin-left:1px}
 .hp.r .nm .ndot{order:-1;margin:0 1px 0 0}
+
+/* All matchups: big score, projection small and subtle underneath (no "proj" label), like My matchups on Games */
+.am div{padding:6px 0}
+.am .amsc{display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+.am .amsc b{font-family:var(--f-round);font-size:24px;font-weight:700;letter-spacing:-.02em}
+.am .amsc small{font-size:12px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.am span:nth-child(2){font-size:16px}
 </style>
 </head>
 <body>
@@ -1045,7 +1052,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-044540'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-045102'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1552,7 +1559,7 @@ function renderFantasy(){
     h+=injuryNews();
     // all matchups
     const pairs={}; d.matchups.forEach(m=>{(pairs[m.matchup_id]=pairs[m.matchup_id]||[]).push(m)});
-    h+=`<div class="sect">All matchups</div><div class="allm">${Object.values(pairs).map(pr=>`<div class="am" data-mu="${pr[0].matchup_id}" tabindex="0">${pr.map(m=>{const r=d.rosters.find(x=>x.roster_id===m.roster_id);const me=r&&(r.owner_id===sl.user.user_id);return `<div class="${me?'me':''}"><img src="${avatarOf(d,r)}" alt="" ${IMGERR}><span>${esc(teamName(d,r))}</span><span><b class="num">${(m.points||0).toFixed(1)}</b> <small style="color:var(--mute)">proj ${matchupProj(m,scoreKey(d.league)).toFixed(1)}</small></span></div>`}).join('')}</div>`).join('')}</div>`;
+    h+=`<div class="sect">All matchups</div><div class="allm">${Object.values(pairs).map(pr=>`<div class="am" data-mu="${pr[0].matchup_id}" tabindex="0">${pr.map(m=>{const r=d.rosters.find(x=>x.roster_id===m.roster_id);const me=r&&(r.owner_id===sl.user.user_id);return `<div class="${me?'me':''}"><img src="${avatarOf(d,r)}" alt="" ${IMGERR}><span>${esc(teamName(d,r))}</span><span class="amsc"><b class="num">${(m.points||0).toFixed(1)}</b><small class="num">${matchupProj(m,scoreKey(d.league)).toFixed(1)}</small></span></div>`}).join('')}</div>`).join('')}</div>`;
   }
   // leaderboard
   h+=`<div class="sect lbh">Top scorers this week</div>
@@ -1810,9 +1817,9 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
   const seq=(t,b)=>[...t.m.starters.filter(x=>x&&x!=='0'),...b].join(','); // card swipe order per side: starters, then bench
   return `<div class="h2h" data-la="${seq(A,bA)}" data-lb="${seq(B,bB)}">
     <div class="hhd">
-      <div class="ht ${isMine?'me':''}"><img src="${A.av}" alt="" onerror="this.style.visibility='hidden'"><div><b>${softBreak(A.name)}</b><small>${esc(A.user)}</small><small>${A.rec} · ${A.left} to play</small></div><div class="big num">${A.pts.toFixed(1)}<small class="${pace(A.m,key)}">proj ${A.proj.toFixed(1)}</small></div></div>
+      <div class="ht ${isMine?'me':''}"><img src="${A.av}" alt="" onerror="this.style.visibility='hidden'"><div><b>${softBreak(A.name)}</b><small>${esc(A.user)}</small><small>${A.rec} · ${A.left} to play</small></div><div class="big num">${A.pts.toFixed(1)}<small class="${pace(A.m,key)}">${A.proj.toFixed(1)}</small></div></div>
       <div class="hv">vs</div>
-      <div class="ht op"><div class="big num">${B.pts.toFixed(1)}<small class="${pace(B.m,key)}">proj ${B.proj.toFixed(1)}</small></div><div><b>${softBreak(B.name)}</b><small>${esc(B.user)}</small><small>${B.rec} · ${B.left} to play</small></div><img src="${B.av}" alt="" onerror="this.style.visibility='hidden'"></div>
+      <div class="ht op"><div class="big num">${B.pts.toFixed(1)}<small class="${pace(B.m,key)}">${B.proj.toFixed(1)}</small></div><div><b>${softBreak(B.name)}</b><small>${esc(B.user)}</small><small>${B.rec} · ${B.left} to play</small></div><img src="${B.av}" alt="" onerror="this.style.visibility='hidden'"></div>
     </div>
     <div class="wpw" title="Win probability from live projections"><div class="wpl"><b>${Math.round(wp*100)}%</b><span>Win probability</span><b>${Math.round((1-wp)*100)}%</b></div><div class="wpb"><i style="width:${(wp*100).toFixed(1)}%"></i></div></div>
     ${rows}
