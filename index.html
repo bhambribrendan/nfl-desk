@@ -1013,7 +1013,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261128-224740'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-032235'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1037,7 +1037,7 @@ const S = {
 const UI_KEYS=['view','filters','lbPos','lbSort','showBench','detailTab','topPos','topKey','apGame'];
 function saveUI(){ try{ localStorage.setItem('ui',JSON.stringify({view:S.view,pf:[...S.filters],lbs:[...S.lbSel],lbSort:S.lbSort,showBench:S.showBench,detailTab:S.detailTab,topPos:S.topPos,topKey:S.topKey,apGame:S.ap?.game,seen:[...S.seen].slice(-2000)})); }catch(e){} }
 function restoreUI(){ let u=null; try{ u=JSON.parse(localStorage.getItem('ui')||'null'); }catch(e){} if(!u) return;
-  if(u.view) S.view=u.view; if(Array.isArray(u.pf)) S.filters=new Set(u.pf); if(Array.isArray(u.lbs)) S.lbSel=new Set(u.lbs); if(u.lbSort) S.lbSort=u.lbSort; if(u.showBench!=null) S.showBench=u.showBench; if(u.detailTab) S.detailTab=u.detailTab;
+  if(u.view&&sessionStorage.getItem('keepView')){ S.view=u.view; sessionStorage.removeItem('keepView'); } // fresh opens start on Games; only an auto-update reload keeps the tab if(Array.isArray(u.pf)) S.filters=new Set(u.pf); if(Array.isArray(u.lbs)) S.lbSel=new Set(u.lbs); if(u.lbSort) S.lbSort=u.lbSort; if(u.showBench!=null) S.showBench=u.showBench; if(u.detailTab) S.detailTab=u.detailTab;
   if(u.topPos) S.topPos=u.topPos; if(u.topKey) S.topKey=u.topKey; if(u.apGame&&S.ap) S.ap.game=u.apGame;
   if(Array.isArray(u.seen)) S.seen=new Set(u.seen);
 }
@@ -1885,7 +1885,7 @@ async function checkVersion(){
     if(!m||m[1]===BUILD) return; S.newBuild=m[1]; reloadIfIdle(); }catch(e){}
 }
 function reloadIfIdle(){ if(!S.newBuild) return; const busy=document.body.classList.contains('menu-open')||$('#dr').classList.contains('on')||$('#modal').classList.contains('on')||typing();
-  if(busy){ setTimeout(reloadIfIdle,3000); return; } saveUI(); location.replace(location.pathname+'?v='+encodeURIComponent(S.newBuild)); }
+  if(busy){ setTimeout(reloadIfIdle,3000); return; } saveUI(); try{ sessionStorage.setItem('keepView','1'); }catch(e){} location.replace(location.pathname+'?v='+encodeURIComponent(S.newBuild)); }
 setInterval(checkVersion,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 restoreUI();
 (function(){ if(!document.querySelector(`.tabs button[data-v=${S.view}]`)) S.view='games'; syncTabs(); })();
