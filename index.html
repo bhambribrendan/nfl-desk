@@ -1097,7 +1097,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-190905'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-191655'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1855,7 +1855,7 @@ function wireFantasy(){ requestAnimationFrame(sizeBoard);
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
   document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; S.lbSel.has(p)?S.lbSel.delete(p):S.lbSel.add(p); S.lbLimit=50; const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
   document.querySelectorAll('.lb th[data-s]').forEach(t=>t.onclick=()=>{ if(S.lbSort===t.dataset.s) S.lbAsc=!S.lbAsc; else { S.lbSort=t.dataset.s; S.lbAsc=false; } const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
-  const q=$('#lbq'); if(q) q.oninput=()=>{ S.lbQ=q.value; render(); const n=$('#lbq'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
+  const q=$('#lbq'); if(q) q.oninput=()=>{ S.lbQ=q.value; S.lbLimit=50; cancelAnimationFrame(S.lbQraf); S.lbQraf=requestAnimationFrame(()=>{ keepScroll(renderFantasy); const n=$('#lbq'); if(n&&document.activeElement!==n) n.focus(); const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; }); }; // live filter while typing (render() itself waits until typing stops)
   document.querySelectorAll('[data-bench]').forEach(b=>b.onclick=()=>{ S.showBench=!S.showBench; render(); });
   document.querySelectorAll('.am[data-mu]').forEach(c=>{ c.onclick=()=>openMatchup(+c.dataset.mu); c.onkeydown=e=>{ if(e.key==='Enter') openMatchup(+c.dataset.mu); }; });
 }
