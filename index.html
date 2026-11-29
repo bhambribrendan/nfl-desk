@@ -1065,7 +1065,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-051856'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-144940'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1985,6 +1985,7 @@ function reloadIfIdle(){ if(!S.newBuild) return; const busy=document.body.classL
   fetch(location.pathname,{cache:'reload'}).catch(()=>{}).finally(()=>location.replace(location.pathname+'?v='+encodeURIComponent(S.newBuild))); }
 setInterval(checkVersion,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 setTimeout(checkVersion,1500); // check right away on open, not only after a minute
+setTimeout(()=>{ fetch(location.pathname,{cache:'reload'}).catch(()=>{}); },3000); // always re-save the plain address in Safari's cache, so the bookmark opens this version next time
 if(/[?&]v=/.test(location.search)){ try{ const u=new URLSearchParams(location.search); u.delete('v'); history.replaceState(null,'',location.pathname+(u.toString()?'?'+u:'')+location.hash); }catch(e){} } // keep the address clean for bookmarking
 
 
