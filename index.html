@@ -1097,7 +1097,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-155819'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-182635'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1559,8 +1559,8 @@ function playFantasy(p){ // -> [{id,pts}] for the ball carrier / passer / receiv
   if((x=t.match(new RegExp('^\\s*'+FN+' (\\d+) Yd pass from '+FN)))){ const y=+x[2]; addF(x[3],['QB'],.04*y+4); addF(x[1],['WR','TE','RB'],rec+.1*y+6); return out; }
   if((x=t.match(new RegExp('^\\s*'+FN+' (\\d+) Yd (?:Run|run)')))){ addF(x[1],['RB','QB','WR','TE'],.1*+x[2]+6); return out; }
   if((x=t.match(new RegExp('^\\s*'+FN+' (\\d+) Yd Field Goal')))){ const d=+x[2]; addF(x[1],['K'],d>=50?5:d>=40?4:3); return out; }
-  if((x=m(NM+" extra point is GOOD"))){ add(x[1],['K'],1); }
-  else if((x=m(NM+" (\\d+) yard field goal is GOOD"))){ const d=+x[2]; add(x[1],['K'],d>=50?5:d>=40?4:3); }
+  if((x=m(NM+" extra point is GOOD"))){ add(x[1],['K'],1); if(!/ pass | left | right | up the middle |(\d+) (?:[Yy]d|[Yy]ard) /.test(t.replace(x[0],''))) return out; } // XP is often appended to the TD play: score it, then still score the TD
+  if((x=m(NM+" (\\d+) yard field goal is GOOD"))){ const d=+x[2]; add(x[1],['K'],d>=50?5:d>=40?4:3); }
   else if((x=m(NM+" (\\d+) (?:[Yy]d|[Yy]ard) [Pp]ass from "+NM))){ const y=+x[2]; add(x[3],['QB'],.04*y+4); add(x[1],['WR','TE','RB'],rec+.1*y+6); }   // scoring-summary form = TD
   else if((x=m(NM+" (\\d+) (?:[Yy]d|[Yy]ard) [Rr]un"))){ add(x[1],['RB','QB','WR','TE'],.1*+x[2]+6); }
   else if((x=m(NM+" pass"))){
