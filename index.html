@@ -1097,7 +1097,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-182830'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-190241'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1199,6 +1199,13 @@ function buildPlays(){
 }
 
 /* ---------------- Sleeper ---------------- */
+// Sleeper's matchup points can lag its live stats feed by a play or two. Recompute each player's points from the
+// live stats with the league's own scoring_settings, use it when it's higher, and rebuild team totals to match.
+function statPts(league,st){ const sc=league?.scoring_settings||{}; let t=0; for(const k in sc){ const v=+st[k]; if(v) t+=v*sc[k]; } return Math.round(t*100)/100; }
+function syncLivePts(d){ const sl=S.sleeper; for(const m of d.matchups||[]){ m.players_points=m.players_points||{}; let changed=false;
+    for(const id of m.players||[]){ const st=sl.statsById?.[id]?.stats; if(!st) continue; const sp=+m.players_points[id]||0, cp=statPts(d.league,st);
+      if(cp>sp+0.05){ m.players_points[id]=cp; changed=true; } }
+    if(changed){ m.starters_points=(m.starters||[]).map(id=>id&&id!=='0'?(+m.players_points[id]||0):0); m.points=Math.round(m.starters_points.reduce((a,b)=>a+b,0)*100)/100; } } }
 async function loadSleeper(full){
   const sl=S.sleeper;
   if(full||!sl.user){
@@ -1223,7 +1230,7 @@ async function loadSleeper(full){
     const d=sl.data[l.league_id]||{};
     if(!d.rosters){ [d.rosters,d.users]=await Promise.all([getJSON(`${SLP}/league/${l.league_id}/rosters`),getJSON(`${SLP}/league/${l.league_id}/users`)]); }
     d.matchups=await getJSON(`${SLP}/league/${l.league_id}/matchups/${sl.week}`);
-    d.league=l; sl.data[l.league_id]=d;
+    d.league=l; sl.data[l.league_id]=d; syncLivePts(d);
   }));
   // any roster player we still can't name? pull the big player list once (cached)
   const unknown=new Set();
