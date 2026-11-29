@@ -934,16 +934,12 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .lbpos{display:flex;gap:6px;margin-bottom:8px}
 .lbpos .tbtn{flex:1;min-width:0;padding:0 4px!important;height:36px;font-size:13px;border-radius:999px}
 .lb-ctl input{width:100%;min-width:0}
-.lbwrap{overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
-.lbwrap table.lb{table-layout:auto;width:100%}
 .lb td .ph{display:flex;align-items:center;gap:10px}
 .lb td .ph>span{display:inline-flex;align-items:center;gap:6px;min-width:0;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
 .lb td .ph>span b{overflow:hidden;text-overflow:ellipsis}
 .lb td .ph .tl{vertical-align:middle;margin:0;flex:none;width:20px;height:20px;border-radius:0;background:none;object-fit:contain}
 @media (max-width:700px){
   /* phone: #, Player, PPR only — the rest of the columns live on desktop */
-  .lbwrap .lb th:nth-child(3),.lbwrap .lb td:nth-child(3),.lbwrap .lb th:nth-child(n+5),.lbwrap .lb td:nth-child(n+5){display:none}
-  .lbwrap .lb td:nth-child(2){max-width:0;width:100%}
 }
 
 /* Plays: just the feed (Top scorers lives on Fantasy) */
@@ -1030,6 +1026,20 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .tag.BIG{background:rgba(255,255,255,.16);color:#E5E7EC}
 .bp.BIG::before{background:rgba(255,255,255,.55)}
 .n-opp,.n-opp b{color:rgba(255,255,255,.88)!important}
+
+/* Fantasy Top scorers: scroll sideways for every stat; rank + player column and header stay pinned */
+.lbwrap{overflow:auto;background:#0e121c}
+.lbwrap table.lb{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;overflow:visible!important} /* overflow:hidden on the table would trap the sticky columns */
+.lbwrap .lb th,.lbwrap .lb td{white-space:nowrap}
+.lbwrap .lb th:nth-child(1),.lbwrap .lb td:nth-child(1){position:sticky;left:0;z-index:2;width:38px;min-width:38px;background:#0e121c}
+.lbwrap .lb th:nth-child(2),.lbwrap .lb td:nth-child(2){position:sticky;left:38px;z-index:2;background:#0e121c;box-shadow:6px 0 8px -6px rgba(0,0,0,.6)}
+.lbwrap .lb td:nth-child(2){width:180px;min-width:180px;max-width:180px}
+@media (max-width:700px){ .lbwrap .lb td:nth-child(2) .tl{display:none} } /* phone: give the pinned name room; team shows in the Game column */
+.lbwrap .lb thead th{background:#141a26;z-index:3}
+.lbwrap .lb thead th:nth-child(1),.lbwrap .lb thead th:nth-child(2){z-index:4}
+.lbwrap .lb th[data-s]{cursor:pointer}
+.lbwrap .lb th.on{color:#fff}
+@media (hover:none){ .lbwrap .lb tr[data-prof]:active td{background:#171c28} }
 </style>
 </head>
 <body>
@@ -1065,7 +1075,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-150823'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-151818'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1588,8 +1598,8 @@ function renderFantasy(){
   const cols=[['pts_ppr','PPR'],['proj','Proj'],['snap','Snap%'],['rec_tgt','Tgt'],['rec_rz_tgt','RZ tgt'],['rush_att','Car'],['rush_rec_yd','Ru+Re yd'],['anytime_tds','TD']];
   const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st.pts_ppr||0,proj:sl.projById?.[r.player_id]?.stats?.pts_ppr,snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
-  rows.sort((a,b)=>(b[S.lbSort]??-1)-(a[S.lbSort]??-1));
-  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?' ▾':''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
+  const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
+  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
   h+=`<div class="sect">Sleeper account</div>`+setting;
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
@@ -1807,7 +1817,7 @@ function wireFantasy(){ requestAnimationFrame(sizeBoard);
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
   document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; S.lbSel.has(p)?S.lbSel.delete(p):S.lbSel.add(p); const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
-  document.querySelectorAll('.lb th[data-s]').forEach(t=>t.onclick=()=>{ S.lbSort=t.dataset.s; render(); });
+  document.querySelectorAll('.lb th[data-s]').forEach(t=>t.onclick=()=>{ if(S.lbSort===t.dataset.s) S.lbAsc=!S.lbAsc; else { S.lbSort=t.dataset.s; S.lbAsc=false; } const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
   const q=$('#lbq'); if(q) q.oninput=()=>{ S.lbQ=q.value; render(); const n=$('#lbq'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
   document.querySelectorAll('[data-bench]').forEach(b=>b.onclick=()=>{ S.showBench=!S.showBench; render(); });
   document.querySelectorAll('.am[data-mu]').forEach(c=>{ c.onclick=()=>openMatchup(+c.dataset.mu); c.onkeydown=e=>{ if(e.key==='Enter') openMatchup(+c.dataset.mu); }; });
