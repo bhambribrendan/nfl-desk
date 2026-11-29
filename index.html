@@ -1013,7 +1013,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-032235'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-032340'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1439,7 +1439,7 @@ function idsByName(name){ const k=normName(name); const sl=S.sleeper; const out=
 function yardsToGoal(d){ const p=d.plays?.at(-1); return p?.end?.yardsToEndzone??100; }
 function bigPlay(p){
   const main=p.tags[0]; const who=playChips(p);
-  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}${p.tags.includes('BIG')||(p.tags.includes('TD')&&p.yd>=20)?`<span class="yd">${p.yd} yds</span>`:''}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
+  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
 }
 /* ---------------- per-play fantasy points ---------------- */
 function teamIdx(abbr){ // ESPN team abbr -> {'j.warren':[sleeperIds]}
