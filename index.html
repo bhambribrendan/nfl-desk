@@ -1017,6 +1017,26 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 .am .amsc b{font-family:var(--f-round);font-size:24px;font-weight:700;letter-spacing:-.02em}
 .am .amsc small{font-size:12px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
 .am span:nth-child(2){font-size:16px}
+
+/* ===== ownership palette previews (only ownership: chips, photo rings, names) ===== */
+/* A) blue = mine, white = opponent, dim gray = neither; 20+ yards moves to orange */
+body.pal-blue .chip{background:rgba(255,255,255,.06);color:var(--ink2)}
+body.pal-blue .chip.me{background:rgba(125,184,255,.16);color:#8EC2FF}
+body.pal-blue .chip.opp{background:rgba(255,255,255,.14);color:#fff}
+body.pal-blue img.o-me{box-shadow:0 0 0 2px #7DB8FF}
+body.pal-blue img.o-opp{box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+body.pal-blue .n-me,body.pal-blue .n-me b{color:#8EC2FF!important}
+body.pal-blue .n-opp,body.pal-blue .n-opp b{color:#fff!important}
+body.pal-blue .tag.BIG{background:rgba(255,159,10,.18);color:#FFB340}
+body.pal-blue .bp.BIG::before{background:#FF9F0A}
+/* B) no color: solid white chip = mine, outlined = opponent, plain gray = neither */
+body.pal-mono .chip{background:rgba(255,255,255,.06);color:var(--ink2)}
+body.pal-mono .chip.me{background:#fff;color:#0b0f1c}
+body.pal-mono .chip.opp{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+body.pal-mono img.o-me{box-shadow:0 0 0 2px #fff}
+body.pal-mono img.o-opp{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+body.pal-mono .n-me,body.pal-mono .n-me b{color:#fff!important;font-weight:700}
+body.pal-mono .n-opp,body.pal-mono .n-opp b{color:var(--ink2)!important}
 </style>
 </head>
 <body>
@@ -1052,7 +1072,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-045102'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-045541'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1957,6 +1977,10 @@ function reloadIfIdle(){ if(!S.newBuild) return; const busy=document.body.classL
   if(busy){ setTimeout(reloadIfIdle,3000); return; } saveUI(); try{ sessionStorage.setItem('keepView','1'); }catch(e){} location.replace(location.pathname+'?v='+encodeURIComponent(S.newBuild)); }
 setInterval(checkVersion,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 
+
+/* palette preview: ?palette=blue | mono | default (remembered on this device) */
+(function(){ const q=new URLSearchParams(location.search).get('palette'); try{ if(q) localStorage.setItem('palette',q==='default'?'':q); }catch(e){}
+  let p=''; try{ p=localStorage.getItem('palette')||''; }catch(e){} if(p) document.body.classList.add('pal-'+p); })();
 restoreUI();
 (function(){ if(!document.querySelector(`.tabs button[data-v=${S.view}]`)) S.view='games'; syncTabs(); })();
 refresh(); schedule();
