@@ -1039,7 +1039,9 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .lbn b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lbn .ps{flex:none;color:var(--mute);font-size:13px;margin-left:auto;padding-right:6px}
 .lbn .sn{display:none}
-#v-fantasy.lbsx .lbwrap .lb th:first-child,#v-fantasy.lbsx .lbwrap .lb td.lbn{width:128px;min-width:128px;max-width:128px}
+/* compact = same layout width, just visually trimmed (changing the real width shifted the table mid-scroll and made it flicker) */
+.lbwrap .lb th:first-child,.lbwrap .lb td.lbn{clip-path:inset(0 0 0 0);transition:clip-path .18s ease}
+#v-fantasy.lbsx .lbwrap .lb th:first-child,#v-fantasy.lbsx .lbwrap .lb td.lbn{clip-path:inset(0 88px 0 0);box-shadow:none}
 #v-fantasy.lbsx .lbn .rk,#v-fantasy.lbsx .lbn .fn,#v-fantasy.lbsx .lbn .ps{display:none}
 #v-fantasy.lbsx .lbn .sn{display:block}
 .lbwrap .lb thead th{background:#141a26!important;z-index:3}
@@ -1088,7 +1090,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-154401'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-155413'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
