@@ -1065,7 +1065,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-051030'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-051452'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1415,7 +1415,7 @@ function renderPlays(){
     const rz=S.games.filter(g=>g.state==='in'&&(g.sit.rz||S.summaries[g.id]?.current&&yardsToGoal(S.summaries[g.id].current)<=20));
     if(rz.length) h+=`<div class="sect">In the red zone now</div><div class="rzlive">${rz.map(g=>{const d=S.summaries[g.id]?.current;const off=g.sit.possId===g.home.id?g.home:g.away;return `<div class="rzc" data-g="${g.id}"><b>${off.abbr}</b> ${g.sit.down?esc(g.sit.down)+' at '+esc(g.sit.pos):'in the red zone'} <small>${g.away.abbr} ${g.away.score}–${g.home.score} ${g.home.abbr} · ${g.detail}${d?' · '+esc(d.description):''}</small></div>`}).join('')}</div>`;
   }
-  const list=S.plays.filter(p=>!S.filters.size||p.tags.some(t=>S.filters.has(t))).filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
+  const list=S.plays.filter(p=>!S.filters.size||p.tags.some(t=>S.filters.has(t))).filter(p=>!S.pmine||minePlay(p).length);
   h+=`<div class="feed pfeed">${list.length?list.map(bigPlay).join(''):'<div class="empty">Nothing yet — plays show up here as they happen.</div>'}</div>`;
   put($('#v-plays'),h); wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
   S.plays.forEach(p=>S.seen.add(p.id)); $('#cnt-plays').textContent='';
@@ -1441,7 +1441,7 @@ function wireTops(){ requestAnimationFrame(sizeTops); document.querySelectorAll(
 function shortPlay(text,tags){
   let t=String(text||'').trim();
   t=t.replace(/^\s*\((?:[^()]*)\)\s*/,'');                       // formation prefix: (Shotgun), (No Huddle, Shotgun)
-  let sents=t.split(/(?<=[.!?])\s+(?=[A-Z(])/);                 // sentences
+  let sents=t.split(/(?<!\bSt\.)(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z(])/);                 // sentences
   const pre=/reported in as eligible|reported as eligible|direct snap|^\(.*\)\.?$/i;
   const core=sents.filter(x=>!pre.test(x)); if(core.length) sents=core;
   let out=sents[0]||t;
@@ -1476,7 +1476,7 @@ function fieldViz(p){
 }
 function renderAllPlaysInto(head,topsY){
   const live=S.games.filter(g=>S.summaries[g.id]);
-  const list=allPlaysList().filter(p=>!S.pmine||involvedIds(p.full||p.text).length);
+  const list=allPlaysList().filter(p=>!S.pmine||minePlay(p).length);
   let h=head+`<div class="filt"><button data-ag="ALL" class="${S.ap.game==='ALL'?'on':''}">All games</button>${live.map(g=>`<button data-ag="${g.id}" class="${S.ap.game===g.id?'on':''}">${g.away.abbr} @ ${g.home.abbr}${g.state==='in'?' <i class="dot-live"></i>':''}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Every play, newest first. Click a row to open the game.</span></div>`;
   const rows=list.slice(0,S.ap.limit);
   h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
@@ -1508,6 +1508,7 @@ function resolveNm(tok,teams,pos){ // ESPN "J.Warren" -> Sleeper id, preferring 
   return c.find(id=>pos.includes(S.sleeper.players[id]?.pos))||(c.length===1?c[0]:null);
 }
 const NM="([A-Z][a-z]{0,2}\\.\\s?(?:St\\.\\s?)?[A-Z][A-Za-z'’-]+)";
+const FN="([A-Z][A-Za-z'’.-]+(?: (?:St\\. )?[A-Z][A-Za-z'’.-]+){1,2})"; // full name, e.g. Amon-Ra St. Brown
 function playFantasy(p){ // -> [{id,pts}] for the ball carrier / passer / receiver / kicker on this play
   if(!S.sleeper.players||!p.g) return [];
   let t=String(p.full||p.text||''); if(/no play/i.test(t)) return [];
@@ -1518,7 +1519,11 @@ function playFantasy(p){ // -> [{id,pts}] for the ball carrier / passer / receiv
   const yds=(seg)=>{ const y=String(seg).match(/for (-?\d+) yards?/); return y?+y[1]:/for no gain/.test(seg)?0:null; };
   const out=[]; const add=(tok,pos,pts)=>{ const id=resolveNm(tok,offT,pos); if(id) out.push({id,pts:Math.round(pts*100)/100}); };
   const td=/TOUCHDOWN/.test(t)&&!/INTERCEPTED|FUMBLES|RECOVERED|blocked|BLOCKED/.test(t), two=/TWO-POINT/i.test(t), twoOk=two&&/SUCCEEDS/.test(t);
+  const addF=(name,pos,pts)=>{ const c=idsByName(name).filter(id=>inGame(id,g)); const id=c.find(i=>pos.includes(S.sleeper.players[i]?.pos))||c[0]; if(id) out.push({id,pts:Math.round(pts*100)/100}); };
   let x;
+  if((x=t.match(new RegExp('^\\s*'+FN+' (\\d+) Yd pass from '+FN)))){ const y=+x[2]; addF(x[3],['QB'],.04*y+4); addF(x[1],['WR','TE','RB'],rec+.1*y+6); return out; }
+  if((x=t.match(new RegExp('^\\s*'+FN+' (\\d+) Yd (?:Run|run)')))){ addF(x[1],['RB','QB','WR','TE'],.1*+x[2]+6); return out; }
+  if((x=t.match(new RegExp('^\\s*'+FN+' (\\d+) Yd Field Goal')))){ const d=+x[2]; addF(x[1],['K'],d>=50?5:d>=40?4:3); return out; }
   if((x=m(NM+" extra point is GOOD"))){ add(x[1],['K'],1); }
   else if((x=m(NM+" (\\d+) yard field goal is GOOD"))){ const d=+x[2]; add(x[1],['K'],d>=50?5:d>=40?4:3); }
   else if((x=m(NM+" (\\d+) (?:[Yy]d|[Yy]ard) [Pp]ass from "+NM))){ const y=+x[2]; add(x[3],['QB'],.04*y+4); add(x[1],['WR','TE','RB'],rec+.1*y+6); }   // scoring-summary form = TD
@@ -1538,10 +1543,13 @@ function playFantasy(p){ // -> [{id,pts}] for the ball carrier / passer / receiv
   if((x=m(NM+" FUMBLES"))&&def&&new RegExp("RECOVERED by "+def+"-").test(t)){ const id=resolveNm(x[1],offT,['QB','RB','WR','TE']); if(id){ const o=out.find(o=>o.id===id); if(o) o.pts-=2; else out.push({id,pts:-2}); } }
   return out;
 }
+function inGame(id,g){ const t=S.sleeper.players[id]?.team; if(!t||!g) return false; const a=TEAMMAP[t]||t; return a===g.home.abbr||a===g.away.abbr; }
+const actorsText=p=>String(p.full||p.text||'').replace(/\([^()]*\)/g,' ').replace(/\[[^\]]*\]/g,' '); // tacklers/defenders in () [] aren't fantasy actors
+function minePlay(p){ return involvedIds(actorsText(p)).filter(id=>inGame(id,p.g)); }
 function playChips(p){ // every fantasy-relevant player on the play, with points from this play
   const sl=S.sleeper; if(!sl.players) return '';
-  const fx=playFantasy(p); const ids=new Set(fx.map(x=>x.id)); const txt=p.full||p.text;
-  for(const id of [...involvedIds(txt),...involvedOpp(txt)]) if(!ids.has(id)){ ids.add(id); fx.push({id,pts:null}); }
+  const fx=playFantasy(p); const ids=new Set(fx.map(x=>x.id)); const txt=actorsText(p);
+  for(const id of [...involvedIds(txt),...involvedOpp(txt)].filter(id=>inGame(id,p.g))) if(!ids.has(id)){ ids.add(id); fx.push({id,pts:null}); }
   return fx.map(({id,pts})=>{ const pl=sl.players[id]||{}; const kind=sl.mine?.[id]?'me':sl.opp?.[id]?'opp':'';
     const pp=pts==null?'':`<b class="pp">${pts>0?'+':pts<0?'−':''}${Math.abs(pts).toFixed(1)}</b>`;
     return `<span class="chip ${kind}" data-prof="${id}"><img src="${thumb(id,pl.pos)}" alt="" ${IMGERR}>${esc(pname(id))}${pp}</span>`; }).join('');
