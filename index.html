@@ -1028,7 +1028,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .n-opp,.n-opp b{color:rgba(255,255,255,.88)!important}
 
 /* Fantasy Top scorers: pinned player column (rank, photo, name, position); while scrolled sideways it compacts to photo + last name. No rubber-band past the edges. */
-.lbwrap{overflow:auto;background:#0e121c;overscroll-behavior:none}
+.lbwrap{overflow:auto;background:#0e121c;overscroll-behavior-x:none;overscroll-behavior-y:auto}
 .lbwrap table.lb{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;overflow:visible!important} /* table overflow:hidden would break the pinned column */
 .lbwrap .lb th,.lbwrap .lb td{white-space:nowrap}
 .lbwrap .lb th:first-child,.lbwrap .lb td.lbn{position:sticky;left:0;z-index:2;background:#0e121c!important;box-shadow:6px 0 8px -6px rgba(0,0,0,.6);text-align:left;width:218px;min-width:218px;max-width:218px;padding-left:12px}
@@ -1055,6 +1055,13 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .allm,.inj,.lbwrap,.feed>.bp{content-visibility:auto;contain-intrinsic-size:auto 600px}
 .feed>.bp{contain-intrinsic-size:auto 180px}
 .lbmore{display:block;width:calc(100% - 24px);margin:10px 12px 12px;min-height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-weight:600;font-size:14px}
+
+/* Sleeper username: label above a full-width field so the whole name is visible */
+.setting.slp{display:block;padding:14px 16px 16px}
+.setting.slp label{display:block;font-weight:600;font-size:15px;margin:0 0 10px}
+.slpr{display:flex;gap:10px}
+.slpr input{flex:1;min-width:0;height:44px!important;padding:0 14px!important;border-radius:12px!important;font-size:17px!important;background:rgba(255,255,255,.1)!important;color:#fff}
+.slpr .tbtn{height:44px;padding:0 20px;border-radius:12px;background:rgba(255,255,255,.2)!important;color:#fff!important;font-weight:600}
 </style>
 </head>
 <body>
@@ -1090,7 +1097,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-155413'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-155819'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1593,7 +1600,7 @@ function involved(text){ // flag my / opponent players named in the play text (i
 /* ---------------- render: fantasy ---------------- */
 function renderFantasy(){
   const sl=S.sleeper; let h='';
-  h+=`<div class="setting"><span>Sleeper username</span><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="tbtn" style="background:var(--btn);color:var(--btnfg);border-color:var(--btn)" id="slpgo">Load</button><span class="note" style="margin:0">Leagues, rosters and matchups come from Sleeper. Points use each league's own scoring. ESPN leagues need a login, so they aren't pulled in; the leaderboard below is standard PPR.</span></div>`;
+  h+=`<div class="setting slp"><label for="slpuser">Sleeper username</label><div class="slpr"><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text" autocomplete="off"><button class="tbtn" id="slpgo">Load</button></div></div>`;
   if(!sl.user){ h+='<div class="empty">Enter a Sleeper username to load leagues.</div>'; put($('#v-fantasy'),h); wireFantasy(); return; }
   const setting=h; h='';
   h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)}</button>`).join('')}</div>`;
@@ -1832,7 +1839,7 @@ function sizeBoard(){ // Top scorers: show 15 rows, scroll the rest inside the p
   if(rows.length<=15){ S.lbMaxH=''; w.style.maxHeight=''; return; } if(S.lbMaxH) return; const top=hd?hd.offsetHeight:0; const h=top+rows[15].offsetTop-rows[0].offsetTop; if(h<=top) return; S.lbMaxH=h+'px'; w.style.maxHeight=S.lbMaxH; }
 function wireFantasy(){ requestAnimationFrame(sizeBoard);
   const lw=document.querySelector('.lbwrap'); if(lw&&!lw._sx){ lw._sx=1; lw.addEventListener('scroll',()=>$('#v-fantasy').classList.toggle('lbsx',lw.scrollLeft>4),{passive:true}); } // compact name column while scrolled sideways const lm=$('#lbmore'); if(lm) lm.onclick=()=>{ S.lbLimit=(S.lbLimit||50)+50; render(); };
-  const su=$('#slpuser'); if(su){ su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
+  const su=$('#slpuser'); if(su){ su.onfocus=()=>{ const go=()=>su.scrollIntoView({block:'center',behavior:'smooth'}); setTimeout(go,300); window.visualViewport&&visualViewport.addEventListener('resize',go,{once:true}); }; su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
   document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; S.lbSel.has(p)?S.lbSel.delete(p):S.lbSel.add(p); S.lbLimit=50; const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
