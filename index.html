@@ -1097,7 +1097,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-190241'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-190905'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1218,7 +1218,7 @@ async function loadSleeper(full){
   const pos='&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K&position[]=DEF';
   const [stats,proj]=await Promise.all([
     getJSON(`${SLPX}/stats/nfl/${sl.season}/${sl.week}?season_type=regular${pos}&order_by=pts_ppr`),
-    sl.proj||getJSON(`${SLPX}/projections/nfl/${sl.season}/${sl.week}?season_type=regular${pos}&order_by=pts_ppr`)
+    (sl.proj&&Date.now()-(sl.projAt||0)<600000)?sl.proj:getJSON(`${SLPX}/projections/nfl/${sl.season}/${sl.week}?season_type=regular${pos}&order_by=pts_ppr`).then(r=>{ sl.projAt=Date.now(); return r; })
   ]);
   sl.stats=stats; sl.proj=proj;
   const learn=r=>{ if(r.player&&!sl.players[r.player_id]) sl.players[r.player_id]={name:r.player.position==='DEF'?`${r.player.first_name} ${r.player.last_name}`:`${r.player.first_name} ${r.player.last_name}`,pos:r.player.position,team:r.team||r.player.team,inj:r.player.injury_status}; };
@@ -1292,19 +1292,20 @@ const espnHead=id=>`https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png
 const IMGERR=`onerror="this.style.visibility='hidden'"`;
 function teamOf(abbr){ if(S._tmFor!==S.games){ S._tmFor=S.games; S._tm={}; for(const g of S.games){ S._tm[g.home.abbr]={g,t:g.home,opp:g.away}; S._tm[g.away.abbr]={g,t:g.away,opp:g.home}; } } if(abbr in S._tm) return S._tm[abbr]; for(const g of S.games){ if(g.home.abbr===abbr) return {g,t:g.home,opp:g.away}; if(g.away.abbr===abbr) return {g,t:g.away,opp:g.home}; } return null; }
 function posMatch(sel,pos){ return sel==='ALL'||(sel==='FLEX'?['RB','WR','TE'].includes(pos):pos===sel); }
-function scoreKey(league){ const r=+(league?.scoring_settings?.rec??1); return r>=1?'pts_ppr':r>0?'pts_half_ppr':'pts_std'; }
+function scoreKey(league){ return league||'pts_ppr'; } // the league object: projections are scored with its own scoring_settings
+function projOf(id,key){ const st=S.sleeper.projById?.[id]?.stats; if(!st) return undefined; if(typeof key==='string') return st[key]; const sc=key.scoring_settings||{}; if(!('rush_yd' in sc||'rec_yd' in sc||'pass_yd' in sc)){ const r=+(sc.rec??1); return st[r>=1?'pts_ppr':r>0?'pts_half_ppr':'pts_std']; } return statPts(key,st); }
 function fracLeft(team){ // share of the game still to be played for a team, 0..1
   const x=teamOf(TEAMMAP[team]||team); if(!x) return 1; const g=x.g;
   if(g.state==='post') return 0; if(g.state==='pre') return 1;
   const per=Math.min(g.period,4), played=(per-1)*900+(900-(g.clockSec||0)); return Math.max(0,Math.min(1,1-played/3600));
 }
 function liveProj(id,actual,key){ // actual so far + remaining share of projection
-  const p=S.sleeper.players[id], pr=S.sleeper.projById?.[id]?.stats?.[key]; if(pr==null) return actual;
+  const p=S.sleeper.players[id], pr=projOf(id,key); if(pr==null) return actual;
   const left=p?.team?fracLeft(p.team):0; return actual+pr*left;
 }
 function matchupProj(m,key){ return (m.starters||[]).reduce((t,id,i)=>t+liveProj(id,m.players_points?.[id]??m.starters_points?.[i]??0,key),0); }
 function pace(m,key){ // 'up' if a lineup is scoring ahead of its projection so far, 'dn' if behind, '' before kickoff or within 1 pt
-  let exp=0, act=0, started=false; (m.starters||[]).forEach((id,i)=>{ if(!id||id==='0') return; const p=S.sleeper.players[id], pr=S.sleeper.projById?.[id]?.stats?.[key]||0; const left=p?.team?fracLeft(p.team):1; if(left>=1) return; if(p?.team&&gameStatusFor(p.team).live) started=true; exp+=pr*(1-left); act+=+(m.players_points?.[id]??m.starters_points?.[i]??0); });
+  let exp=0, act=0, started=false; (m.starters||[]).forEach((id,i)=>{ if(!id||id==='0') return; const p=S.sleeper.players[id], pr=projOf(id,key)||0; const left=p?.team?fracLeft(p.team):1; if(left>=1) return; if(p?.team&&gameStatusFor(p.team).live) started=true; exp+=pr*(1-left); act+=+(m.players_points?.[id]??m.starters_points?.[i]??0); });
   if(!started) return ''; const d=act-exp; return d>1?'up':d<-1?'dn':''; }
 function playerPace(id,pts,pr){ const p=S.sleeper.players[id]; if(!p?.team||!gameStatusFor(p.team).live) return ''; const left=fracLeft(p.team); const d=pts-pr*(1-left); return d>1?'up':d<-1?'dn':''; }
 function myMatchups(){ // [{league,my,mm,or,om,myName,opName,myProj,opProj}]
@@ -1673,7 +1674,7 @@ function sideCard(d,r,m,me){
   return `<div class="side ${me?'me':''}"><div class="sh">${av?`<img src="${av}" alt="">`:'<span></span>'}<div><b>${esc(teamName(d,r))}</b><small>${esc(u?.display_name||'')} · ${r.settings?.wins??0}-${r.settings?.losses??0}</small></div><div class="tot"><b class="num">${(m.points||0).toFixed(1)}</b><small>live proj <b style="font-size:18px;color:var(--ink)">${proj.toFixed(1)}</b></small><small>${left} starter${left===1?'':'s'} left</small></div></div>${rows}<button class="bench-tg" data-bench="1">${S.showBench?'Hide bench':'Show bench'}</button>${S.showBench?bench:''}</div>`;
 }
 function prow(slot,id,pts,bn,key='pts_ppr'){
-  const sl=S.sleeper, p=sl.players[id]||{}, st=sl.statsById?.[id]?.stats||{}, pr=sl.projById?.[id]?.stats?.[key], gs=p.team?gameStatusFor(p.team):{txt:'—'}, lp=liveProj(id,+pts,key);
+  const sl=S.sleeper, p=sl.players[id]||{}, st=sl.statsById?.[id]?.stats||{}, pr=projOf(id,key), gs=p.team?gameStatusFor(p.team):{txt:'—'}, lp=liveProj(id,+pts,key);
   return `<div class="pr ${bn?'bn':''} ${gs.done?'done':''}"><span class="slot">${slot}</span><div class="nm"><b>${esc(pname(id))}${p.inj?` <span style="color:var(--live);font-size:11px">${esc(p.inj)}</span>`:''}</b><small>${p.pos||''} · ${p.team||'FA'}${statLine(p.pos,st)?' · '+esc(statLine(p.pos,st)):''}</small></div><span class="gs ${gs.live?'live':''}">${esc(gs.txt)}</span><span class="pt num">${(+pts).toFixed(1)}${pr!=null?`<small>${gs.done?'proj was':'live proj'} ${(gs.done?pr:lp).toFixed(1)}</small>`:''}</span></div>`;
 }
 function statLine(pos,st){
@@ -1893,7 +1894,7 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
   const A=T(my,mm), B=T(or,om);
   const wp=1/(1+Math.exp(-(A.proj-B.proj)/11));
   const short=(id,p)=>{ if(p.pos==='DEF') return (p.name||pname(id)).split(' ').pop(); const n=pname(id).split(' '); return n.length>1?n[0][0]+'. '+n.slice(1).join(' '):n[0]; };
-  const cell=(id,pts,right)=>{ const p=sl.players[id]||{}, st=sl.statsById?.[id]?.stats||{}, pr=sl.projById?.[id]?.stats?.[key], gs=p.team?gameStatusFor(p.team):{txt:'—'}, lp=liveProj(id,+pts,key), line=statLine(p.pos,st);
+  const cell=(id,pts,right)=>{ const p=sl.players[id]||{}, st=sl.statsById?.[id]?.stats||{}, pr=projOf(id,key), gs=p.team?gameStatusFor(p.team):{txt:'—'}, lp=liveProj(id,+pts,key), line=statLine(p.pos,st);
     const x=p.team&&teamOf(TEAMMAP[p.team]||p.team); const vs=x?(x.t===x.g.home?'vs ':'@ ')+x.opp.abbr:'';
     return `<div class="hp ${right?'r':''} ${gs.done?'done':gs.live?'live':''}" data-prof="${id}"><img src="${headshot(id,p.pos)}" alt="" onerror="this.style.visibility='hidden'"><b class="nm"><span class="fn">${esc(pname(id))}</span><span class="sn">${esc(short(id,p))}</span>${newsDot(id)}${p.inj?`<em title="${esc(p.inj)}">${esc(injAb(p.inj))}</em>`:''}</b><small class="mt">${p.pos||''} · ${p.team||'FA'}${vs?' '+vs:''}<i> · </i><span class="gst ${gs.live?'lv':''}">${esc(gs.txt)}</span></small>${line?`<small class="ln">${esc(line)}</small>`:''}<div class="hs num"><b>${(+pts).toFixed(1)}</b><small class="${pr==null||gs.done?'':playerPace(id,+pts,pr)}">${pr==null?'':gs.done?pr.toFixed(1):lp.toFixed(1)}</small></div></div>`; };
   const SL=slot=>slot.replace('SUPER_FLEX','SF').replace('REC_FLEX','RF').replace('WRRB_FLEX','W/R').replace('FLEX','FLX');
