@@ -34,7 +34,7 @@ Removed: Updates tab (Nov 28 2026, folded into Fantasy → Injury news), Usage/t
 
 ## Design (Nov 28 2026: Apple Sports look, dark only)
 - Reference: the Apple Sports iPhone app (Brendan's screen recordings). Dark only — no light mode.
-- Background is a full-screen gradient that follows context, set by `body[data-ctx]` (`setCtx`): Games = navy, Plays = burnt orange (#9a4a12 → #2a1206; changed from violet Nov 28 2026), Fantasy = teal; the game sheet uses the two teams' colors. `--c1/--c2` are registered with `@property` so the colors cross-fade.
+- Background is a full-screen gradient that follows context, set by `body[data-ctx]` (`setCtx`): Games = navy, Plays = graphite gray (#4a4f5c → #1a1c22; was violet, then burnt orange, changed Nov 29 2026), Fantasy = teal; the game sheet uses the two teams' colors. `--c1/--c2` are registered with `@property` so the colors cross-fade.
 - Content sits in rounded "modules" (`--mod`, 22px radius, hairline highlight). Content cards are translucent but not backdrop-blurred (over a smooth gradient blur looks the same and costs scroll performance); blur is reserved for the header when scrolled, the menu pill and menu, and sheets.
 - Motion: spring easing via CSS `linear()` (`--spring`), used for the menu open/close.
 - No instructional notes anywhere (box-score/projection legends, "Newest first…", scoring explanations and the player-card footnote were removed). Section headers carry no instructional subtitles ("click one to open it", "your starters and your opponents'" were removed); only factual tags like "Week 12".
