@@ -1097,7 +1097,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-182635'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-182830'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1473,8 +1473,11 @@ function sizeTops(){ // Plays → Top scorers: show 15 rows, scroll the rest ins
   const w=document.querySelector('.tops-list'); if(!w||!w.offsetParent) return; const rows=w.querySelectorAll('.tsr');
   if(rows.length<=15){ S.topsMaxH=''; w.style.maxHeight=''; return; } const h=rows[15].offsetTop-rows[0].offsetTop; if(h<=0) return; S.topsMaxH=h+'px'; w.style.maxHeight=S.topsMaxH; }
 function wireTops(){ requestAnimationFrame(sizeTops); document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{ S.pmode=b.dataset.pm; localStorage.setItem('pmode2',S.pmode); renderPlays(); }); document.querySelectorAll('[data-pmine]').forEach(b=>b.onclick=()=>{ S.pmine=!S.pmine; renderPlays(); }); document.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>{ S.mseg=b.dataset.ms; renderPlays(); }); document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{ S.topPos=b.dataset.tp; renderPlays(); }); document.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{ S.topKey=b.dataset.tk; localStorage.setItem('topKey',S.topKey); S.prevRanks={}; renderPlays(); }); }
+// replay reviews: keep only what stands. "… REVERSED. <corrected play>" -> corrected play; upheld/confirmed -> drop the review sentence
+function afterReview(t){ t=String(t||''); const rv=t.match(/(?:was|is)\s+REVERSED\.?\s*(.*)$/i); if(rv&&rv[1].trim()) return rv[1].trim();
+  return t.replace(/\s*The Replay Official reviewed[^.]*?(?:Upheld|confirmed|stands)\.?/ig,' ').replace(/\s*(?:After|Following) (?:further )?review[^.]*?(?:Upheld|confirmed|stands)\.?/ig,' ').trim(); }
 function shortPlay(text,tags){
-  let t=String(text||'').trim();
+  let t=afterReview(String(text||'').trim());
   t=t.replace(/^\s*\((?:[^()]*)\)\s*/,'');                       // formation prefix: (Shotgun), (No Huddle, Shotgun)
   let sents=t.split(/(?<!\bSt\.)(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z(])/);                 // sentences
   const pre=/reported in as eligible|reported as eligible|direct snap|^\(.*\)\.?$/i;
@@ -1546,7 +1549,7 @@ const NM="([A-Z][a-z]{0,2}\\.\\s?(?:St\\.\\s?)?[A-Z][A-Za-z'’-]+)";
 const FN="([A-Z][A-Za-z'’.-]+(?: (?:St\\. )?[A-Z][A-Za-z'’.-]+){1,2})"; // full name, e.g. Amon-Ra St. Brown
 function playFantasy(p){ // -> [{id,pts}] for the ball carrier / passer / receiver / kicker on this play
   if(!S.sleeper.players||!p.g) return [];
-  let t=String(p.full||p.text||''); if(/no play/i.test(t)) return [];
+  let t=afterReview(p.full||p.text||''); if(/no play/i.test(t)) return [];
   t=t.replace(/\([^()]*\)/g,' ').replace(/\[[^\]]*\]/g,' ').replace(/\s*PENALTY.*$/,'').replace(/\s+/g,' ');
   const g=p.g, off=p.team, def=off===g.home.abbr?g.away.abbr:off===g.away.abbr?g.home.abbr:null, offT=off?[off]:[g.home.abbr,g.away.abbr];
   const rec=S.topKey==='pts_half_ppr'?.5:S.topKey==='pts_std'?0:1;
