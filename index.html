@@ -1040,9 +1040,9 @@ body.pal-mono .n-opp,body.pal-mono .n-opp b{color:var(--ink2)!important}
 
 /* C) neutral: mine = bright, prominent white highlight; opponent = softer white; neither = dim gray (no hues) */
 body.pal-neutral .chip{background:rgba(255,255,255,.05);color:var(--mute)}
-body.pal-neutral .chip.me{background:rgba(255,255,255,.14);color:#fff;font-weight:600;box-shadow:none}
+body.pal-neutral .chip.me{background:rgba(255,255,255,.2);color:#fff;font-weight:600;box-shadow:none}
 body.pal-neutral .chip.opp{background:rgba(255,255,255,.11);color:rgba(255,255,255,.88);font-weight:500}
-body.pal-neutral img.o-me{box-shadow:0 0 0 2px rgba(255,255,255,.62)}
+body.pal-neutral img.o-me{box-shadow:0 0 0 2px rgba(255,255,255,.75)}
 body.pal-neutral img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 body.pal-neutral .n-me,body.pal-neutral .n-me b{color:#fff!important;font-weight:600}
 body.pal-neutral .n-opp,body.pal-neutral .n-opp b{color:rgba(255,255,255,.88)!important}
@@ -1081,7 +1081,7 @@ body.pal-neutral .n-opp,body.pal-neutral .n-opp b{color:rgba(255,255,255,.88)!im
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-050611'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-050657'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
