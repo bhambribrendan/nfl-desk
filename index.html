@@ -1040,6 +1040,11 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .lbwrap .lb th[data-s]{cursor:pointer}
 .lbwrap .lb th.on{color:#fff}
 @media (hover:none){ .lbwrap .lb tr[data-prof]:active td{background:#171c28} }
+
+/* perf: let the browser skip layout/paint for offscreen heavy sections */
+.allm,.inj,.lbwrap,.feed>.bp{content-visibility:auto;contain-intrinsic-size:auto 600px}
+.feed>.bp{contain-intrinsic-size:auto 180px}
+.lbmore{display:block;width:calc(100% - 24px);margin:10px 12px 12px;min-height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font-weight:600;font-size:14px}
 </style>
 </head>
 <body>
@@ -1075,7 +1080,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-151818'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-152514'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1085,7 +1090,7 @@ const SCORING = {pass_yd:.04,pass_td:4,pass_int:-1,rush_yd:.1,rush_td:6,rec:1,re
 const TEAMMAP = {WAS:'WSH'};           // Sleeper -> ESPN
 const $ = s=>document.querySelector(s);
 // Patch a container's children in place (keeps scroll, focus, running transitions); falls back to innerHTML.
-function put(el,html){ if(!el) return; if(window.Idiomorph){ try{ Idiomorph.morph(el,html,{morphStyle:'innerHTML'}); return; }catch(e){ console.warn('morph failed',e); } } el.innerHTML=html; }
+function put(el,html){ if(!el) return; if(el._html===html&&el.childNodes.length) return; el._html=html; if(window.Idiomorph){ try{ Idiomorph.morph(el,html,{morphStyle:'innerHTML'}); return; }catch(e){ console.warn('morph failed',e); } } el.innerHTML=html; }
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const S = {
@@ -1261,7 +1266,7 @@ const teamLogo=a=>`https://a.espncdn.com/i/teamlogos/nfl/500/${String(TEAMMAP[a]
 const thumb=(id,pos)=>pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`;
 const espnHead=id=>`https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png`;
 const IMGERR=`onerror="this.style.visibility='hidden'"`;
-function teamOf(abbr){ for(const g of S.games){ if(g.home.abbr===abbr) return {g,t:g.home,opp:g.away}; if(g.away.abbr===abbr) return {g,t:g.away,opp:g.home}; } return null; }
+function teamOf(abbr){ if(S._tmFor!==S.games){ S._tmFor=S.games; S._tm={}; for(const g of S.games){ S._tm[g.home.abbr]={g,t:g.home,opp:g.away}; S._tm[g.away.abbr]={g,t:g.away,opp:g.home}; } } if(abbr in S._tm) return S._tm[abbr]; for(const g of S.games){ if(g.home.abbr===abbr) return {g,t:g.home,opp:g.away}; if(g.away.abbr===abbr) return {g,t:g.away,opp:g.home}; } return null; }
 function posMatch(sel,pos){ return sel==='ALL'||(sel==='FLEX'?['RB','WR','TE'].includes(pos):pos===sel); }
 function scoreKey(league){ const r=+(league?.scoring_settings?.rec??1); return r>=1?'pts_ppr':r>0?'pts_half_ppr':'pts_std'; }
 function fracLeft(team){ // share of the game still to be played for a team, 0..1
@@ -1361,9 +1366,11 @@ function myChips(g){
 
 /* ---------------- render: games ---------------- */
 function keepScroll(fn){ // re-render without jumping: remember window + inner panel scroll positions, restore after
-  const y=window.scrollY; const inner=[...document.querySelectorAll('.tops,.mscroll,.dbody,#v-usage [style*=overflow]')].map(el=>[el.className,el.scrollTop]);
+  const y=window.scrollY; let anc=null,ancTop=0;
+  if(y>40){ const cand=document.querySelectorAll('.view.on [id], .view.on .mod, .view.on .bp, .view.on .h2h, .view.on .sect'); for(const el of cand){ const r=el.getBoundingClientRect(); if(r.bottom>70){ anc=el; ancTop=r.top; break; } } }
+  const inner=[...document.querySelectorAll('.tops,.mscroll,.dbody,#v-usage [style*=overflow]')].map(el=>[el.className,el.scrollTop]);
   fn();
-  window.scrollTo(0,y);
+  if(anc&&anc.isConnected){ const d=anc.getBoundingClientRect().top-ancTop; if(Math.abs(d)>1) window.scrollTo(0,window.scrollY+d); } else window.scrollTo(0,y);
   const els=[...document.querySelectorAll('.tops,.mscroll,.dbody,#v-usage [style*=overflow]')]; inner.forEach(([cls,top],i)=>{ const el=els.find(e=>e.className===cls)||els[i]; if(el) el.scrollTop=top; });
 }
 function typing(){ const ae=document.activeElement; return !!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='checkbox'&&ae.closest('.view,.dr,.mbox')); }
@@ -1377,7 +1384,8 @@ function render(){
   $('#cnt-plays').textContent=S.plays.filter(p=>!S.seen.has(p.id)).length||'';
   $('#mp').classList.toggle('new',!!$('#cnt-plays').textContent&&S.view!=='plays');
   renderMenuLeagues();
-  keepScroll(()=>{ if(S.view==='games') renderGames(); else if(S.view==='plays') renderPlays(); else renderFantasy(); });
+  const covered=$('#dr').classList.contains('on')||$('#modal').classList.contains('on');
+  if(covered) S.bgDirty=true; else { S.bgDirty=false; keepScroll(()=>{ if(S.view==='games') renderGames(); else if(S.view==='plays') renderPlays(); else renderFantasy(); }); }
   if(S.openGame) renderDetail();
   if(S.openMu) renderModal();
   if(S.prof.open&&S.prof.season===S.sleeper.season){ loadProfile(S.prof.open,S.prof.season).then(renderProfile).catch(()=>{}); }
@@ -1489,7 +1497,7 @@ function renderAllPlaysInto(head,topsY){
   const list=allPlaysList().filter(p=>!S.pmine||minePlay(p).length);
   let h=head+`<div class="filt"><button data-ag="ALL" class="${S.ap.game==='ALL'?'on':''}">All games</button>${live.map(g=>`<button data-ag="${g.id}" class="${S.ap.game===g.id?'on':''}">${g.away.abbr} @ ${g.home.abbr}${g.state==='in'?' <i class="dot-live"></i>':''}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Every play, newest first. Click a row to open the game.</span></div>`;
   const rows=list.slice(0,S.ap.limit);
-  h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
+  h+=`<div class="feed apf">${rows.length?rows.map(p=>`<div class="bp ${p.tags[0]||''} ap2" id="ap-${esc(p.id)}" data-g="${p.g.id}">${fieldViz(p)}<div class="apbody"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div>${p.tags.length?`<div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}</div>`:''}<div class="tx">${esc(p.text)}</div>${(w=>w?`<div class="who">${w}</div>`:'')(playChips(p))}</div></div>`).join(''):'<div class="empty">No plays yet.</div>'}</div>`;
   if(list.length>S.ap.limit) h+=`<div style="text-align:center;padding:14px"><button class="tbtn" id="apmore">Show ${Math.min(60,list.length-S.ap.limit)} more</button></div>`;
   put($('#v-plays'),h); wireTops(); const t2=document.querySelector('.tops'); if(t2) t2.scrollTop=topsY;
   document.querySelectorAll('[data-ag]').forEach(b=>b.onclick=()=>{ S.ap.game=b.dataset.ag; S.ap.limit=60; renderPlays(); });
@@ -1501,7 +1509,7 @@ function idsByName(name){ const k=normName(name); const sl=S.sleeper; const out=
 function yardsToGoal(d){ const p=d.plays?.at(-1); return p?.end?.yardsToEndzone??100; }
 function bigPlay(p){
   const main=p.tags[0]; const who=playChips(p);
-  return `<div class="bp ${main}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
+  return `<div class="bp ${main}" id="bp-${esc(p.id)}" data-g="${p.gid}"><div class="gm"><span class="lg"><img src="${logoD(p.g.away)}" alt="" ${LOGOERR}><img src="${logoD(p.g.home)}" alt="" ${LOGOERR}></span>${p.g.away.abbr} @ ${p.g.home.abbr}<small>${p.clock||''} ${ord(p.period)} · ${esc(p.score)}</small></div><div class="tgs">${p.tags.map(t=>`<span class="tag ${t}">${TAGN[t]}</span>`).join('')}</div><div class="tx" title="${esc(p.full)}">${esc(p.text)}</div>${who?`<div class="who">${who}</div>`:''}</div>`;
 }
 /* ---------------- per-play fantasy points ---------------- */
 function teamIdx(abbr){ // ESPN team abbr -> {'j.warren':[sleeperIds]}
@@ -1599,7 +1607,7 @@ function renderFantasy(){
   const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st.pts_ppr||0,proj:sl.projById?.[r.player_id]?.stats?.pts_ppr,snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
-  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,150).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table></div>`;
+  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>#</th><th>Player</th><th>Game</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const gs=gameStatusFor(r.team);return `<tr data-prof="${r.id}"><td>${i+1}</td><td><span class="ph"><img loading="lazy" decoding="async" class="${oImg(ownKind(r.id))}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><span><b class="${oNm(ownKind(r.id))}">${esc(r.name)}</b> <span style="color:var(--mute)">${r.pos}</span>${r.team?` <img class="tl" src="${teamLogo(r.team)}" alt="" ${IMGERR}>`:''}</span></span></td><td class="${gs.live?'lv':''}" style="text-align:left">${r.opp?'vs '+r.opp+' · ':''}${gs.txt}</td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
   h+=`<div class="sect">Sleeper account</div>`+setting;
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
@@ -1784,7 +1792,7 @@ function profileHTML(id){
 function openMatchup(mid){ S.openMu={league:S.sleeper.league,mid}; renderModal(); }
 // open the player/matchup sheet: make it visible first, then slide it up on the next frame so the spring transition runs
 function showModal(){ const m=$('#modal'); if(m.classList.contains('on')) return; lockBody(true); m.getBoundingClientRect(); requestAnimationFrame(()=>m.classList.add('on')); }
-function closeModal(){ S.openMu=null; S.prof.open=null; $('#modal').classList.remove('on'); lockBody(false); }
+function closeModal(){ S.openMu=null; S.prof.open=null; $('#modal').classList.remove('on'); lockBody(false); if(S.bgDirty) setTimeout(render,420); }
 function renderModal(){
   const sl=S.sleeper, o=S.openMu; if(!o) return; const d=sl.data[o.league]; if(!d) return closeModal();
   const pr=d.matchups.filter(m=>m.matchup_id===o.mid); if(pr.length<2) return closeModal();
@@ -1811,12 +1819,12 @@ $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal()
 })();
 function sizeBoard(){ // Top scorers: show 15 rows, scroll the rest inside the pill
   const w=document.querySelector('.lbwrap'); if(!w) return; const rows=w.querySelectorAll('tbody tr'), hd=w.querySelector('thead');
-  if(rows.length<=15){ S.lbMaxH=''; w.style.maxHeight=''; return; } const top=hd?hd.offsetHeight:0; S.lbMaxH=(top+rows[15].offsetTop-rows[0].offsetTop)+'px'; w.style.maxHeight=S.lbMaxH; }
-function wireFantasy(){ requestAnimationFrame(sizeBoard);
+  if(rows.length<=15){ S.lbMaxH=''; w.style.maxHeight=''; return; } if(S.lbMaxH) return; const top=hd?hd.offsetHeight:0; const h=top+rows[15].offsetTop-rows[0].offsetTop; if(h<=top) return; S.lbMaxH=h+'px'; w.style.maxHeight=S.lbMaxH; }
+function wireFantasy(){ requestAnimationFrame(sizeBoard); const lm=$('#lbmore'); if(lm) lm.onclick=()=>{ S.lbLimit=(S.lbLimit||50)+50; render(); };
   const su=$('#slpuser'); if(su){ su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
-  document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; S.lbSel.has(p)?S.lbSel.delete(p):S.lbSel.add(p); const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
+  document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; S.lbSel.has(p)?S.lbSel.delete(p):S.lbSel.add(p); S.lbLimit=50; const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
   document.querySelectorAll('.lb th[data-s]').forEach(t=>t.onclick=()=>{ if(S.lbSort===t.dataset.s) S.lbAsc=!S.lbAsc; else { S.lbSort=t.dataset.s; S.lbAsc=false; } const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
   const q=$('#lbq'); if(q) q.oninput=()=>{ S.lbQ=q.value; render(); const n=$('#lbq'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
   document.querySelectorAll('[data-bench]').forEach(b=>b.onclick=()=>{ S.showBench=!S.showBench; render(); });
@@ -1888,7 +1896,7 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
 let lockY=0;
 function lockBody(on){ const b=document.body; const isLocked=b.classList.contains('lock'); if(on&&!isLocked){ lockY=window.scrollY; b.style.top=(-lockY)+'px'; b.classList.add('lock'); } else if(!on&&isLocked){ if($('#dr').classList.contains('on')||$('#modal').classList.contains('on')) return; b.classList.remove('lock'); b.style.top=''; window.scrollTo(0,lockY); } }
 function openGame(id){ menu(false); S.openGame=id; S.detailTab=S.detailTab||'summary'; S.sheetJump=true; renderDetail(); $('#ov').classList.add('on'); lockBody(true); document.body.classList.add('sheet-open'); requestAnimationFrame(()=>$('#dr').classList.add('on')); }
-function closeGame(){ if(!S.openGame&&!$('#dr').classList.contains('on')) return; S.openGame=null; $('#ov').classList.remove('on'); $('#dr').classList.remove('on'); document.body.classList.remove('sheet-open'); lockBody(false); }
+function closeGame(){ if(!S.openGame&&!$('#dr').classList.contains('on')) return; S.openGame=null; $('#ov').classList.remove('on'); $('#dr').classList.remove('on'); document.body.classList.remove('sheet-open'); lockBody(false); if(S.bgDirty) setTimeout(render,420); }
 /* shared card pager: cards start inset with neighbours peeking, grow to full width as you scroll down */
 const PEEK=20, OVERLAP=32; // visible inset per side at the top, and how far neighbouring cards overlap
 function stride(pg){ return Math.max(1,pg.clientWidth-OVERLAP); }
@@ -1986,14 +1994,14 @@ const VT={games:'Games',plays:'Plays',fantasy:'Fantasy',updates:'Updates'};
 function syncTabs(){ document.querySelectorAll('.tabs button').forEach(x=>{ const on=x.dataset.v===S.view; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view));
   $('#mpl').textContent=VT[S.view]||'Games'; const ic=document.querySelector(`.tabs button[data-v=${S.view}] .ic`); if(ic) $('#mpic').innerHTML=ic.innerHTML; setCtx(); }
 function setCtx(c){ document.body.dataset.ctx=c||S.view; }
-function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); if(on){ const r=$('#mp').getBoundingClientRect(); mn.style.top=Math.round(r.top)+'px'; mn.style.right=Math.round(window.innerWidth-r.right)+'px'; mn.style.height=''; const top=Math.round(r.top); mn.style.height=Math.min(mn.querySelector('.mni').scrollHeight,window.innerHeight-Math.max(top,0)-16)+'px'; } mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); }
+function menu(open){ const mn=$('#mn'); const on=open??!mn.classList.contains('on'); if(on){ const r=$('#mp').getBoundingClientRect(); mn.style.top=Math.round(r.top)+'px'; mn.style.right=Math.round(window.innerWidth-r.right)+'px'; mn.style.height=''; const top=Math.round(r.top); mn.style.height=Math.min(mn.querySelector('.mni').scrollHeight,window.innerHeight-Math.max(top,0)-16)+'px'; } mn.classList.toggle('on',on); $('#scrim').classList.toggle('on',on); $('#mp').setAttribute('aria-expanded',on); document.body.classList.toggle('menu-open',on); const f=on?'addEventListener':'removeEventListener'; document[f]('touchmove',menuBlock,{passive:false}); document[f]('wheel',menuBlock,{passive:false}); }
 function renderMenuLeagues(){ const sl=S.sleeper; const el=$('#mlg'); if(!el) return;
   put(el,(sl.leagues||[]).length?`<div class="msep"></div>${sl.leagues.map(l=>`<button data-lg="${l.league_id}" class="${S.view==='fantasy'&&l.league_id===sl.league?'on':''}"><span class="ic">${l.avatar?`<img src="https://sleepercdn.com/avatars/thumbs/${l.avatar}" alt="" ${IMGERR}>`:''}</span><span class="lb">${esc(l.name)}</span></button>`).join('')}`:''); }
 $('#mp').onclick=()=>menu(); $('#scrim').onclick=()=>menu(false);
 const menuBlock=e=>{ if(document.body.classList.contains('menu-open')&&!e.target.closest('.mn')) e.preventDefault(); };
-document.addEventListener('touchmove',menuBlock,{passive:false}); document.addEventListener('wheel',menuBlock,{passive:false});
+// attached only while the menu is open, so normal page scrolling never waits on a non-passive listener
 window.addEventListener('scroll',()=>document.body.classList.toggle('scrolled',window.scrollY>6),{passive:true});
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ menu(false); S.view=b.dataset.v; window.scrollTo(0,0); syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); render(); });
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ menu(false); S.view=b.dataset.v; window.scrollTo(0,0); syncTabs(); document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view)); requestAnimationFrame(()=>requestAnimationFrame(render)); });
 document.addEventListener('click',e=>{ const pf=e.target.closest('[data-prof]'); if(pf&&pf.dataset.prof){ e.stopPropagation(); openProfile(pf.dataset.prof,pf); return; }
   const fa=e.target.closest('[data-fall]'); if(fa){ S.filters.clear(); renderPlays(); return; }
   const f=e.target.closest('[data-f]'); if(f){ S.filters.has(f.dataset.f)?S.filters.delete(f.dataset.f):S.filters.add(f.dataset.f); renderPlays(); return; }

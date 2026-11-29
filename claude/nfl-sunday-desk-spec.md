@@ -55,5 +55,16 @@ State object `S`; `getJSON`; `loadGames/normGame/normSummary`; `classifyPlay/bui
 As of Nov 28 2026 the cloud sandbox's network blocks ESPN and Sleeper entirely (proxy 403), so curl can't feed the page either. Instead, load the page with all non-file requests aborted, then inject mock state into `S` (players, `sleeper.data` league/rosters/users/matchups, `statsById`/`projById`, `games`, `plays`) via `page.evaluate` and call `render()`; mock games need `period`/`clockSec` or live projections show NaN. If network access is restored, the curl approach below still applies.
 Headless Chromium can't reach the APIs directly in the cloud sandbox; use Playwright with a `page.route` handler that fulfils ESPN/Sleeper requests via `curl` (default curl user agent — `-A Mozilla` makes ESPN return HTML), abort `espncdn`/`sleepercdn` image hosts, and seed `localStorage.slp_user`. Run the JS through `node --check` after edits; screenshot desktop (1400 px) and iPhone 14 in both color schemes.
 
+## Performance rules (smoothness audit, Nov 29 2026)
+- `put()` skips the morph when the HTML string is identical (`el._html`), so a no-change 6 s poll costs ~nothing.
+- While a game sheet or player card is open, the background view is not re-rendered (`S.bgDirty`); it catches up ~0.4 s after the sheet closes.
+- `teamOf` is memoized per `S.games` array; `sizeBoard` measures the 15-row height once (`S.lbMaxH`).
+- Tab switches render two frames later so the menu-close spring isn't blocked.
+- Heavy offscreen sections use `content-visibility:auto` (`.allm`, `.inj`, `.lbwrap`, `.feed>.bp`).
+- Play rows carry ids (`bp-…`, `ap-…`) so new plays insert instead of rewriting every row; `keepScroll` anchors on the first visible card, not an absolute scrollY.
+- Leaderboard renders 50 rows + "Show N more", images lazy.
+- The menu's non-passive touchmove/wheel blocker is attached only while the menu is open.
+- Measurement scripts (Playwright, 4x CPU throttle, mock data) live outside the repo; numbers after fixes: menu 0 dropped frames on every tab, sheet/card open & close 0–5, poll with a sheet open 2–3 ms (was 105–154), leaderboard inner scroll 0 (was 8–11), tab→Fantasy ~18 dropped (was ~80).
+
 ## Persistence (localStorage)
 `slp_user`, `slp_league`, `ui` (view, play filters `pf`, sort, seen plays), `topKey`, `pmode`, `injsnap`/`injlog`, `slp_players` cache.
