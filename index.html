@@ -978,6 +978,34 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
 
 /* only typed plays get a left stripe; ordinary plays have none */
 .bp:not(.TD):not(.FG):not(.SAFETY):not(.TO):not(.RZ):not(.BIG):not(.INJ)::before{display:none}
+
+/* ---------- player card: News ---------- */
+.pnews{margin:16px 0 4px}
+.pnh{font-size:var(--t-head);font-weight:600;padding:0 4px 10px}
+.nwi{background:var(--mod);border-radius:18px;padding:14px 16px 12px;margin-bottom:10px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.08),0 0 0 .5px var(--mod-bd)}
+.nws{margin:0;font-size:16px;font-weight:600;line-height:1.38;color:#fff;letter-spacing:-.005em}
+.nwa{margin:10px 0 0;padding-left:12px;border-left:3px solid color-mix(in srgb,var(--tc,#5aa9ff) 45%,#fff);font-size:14.5px;line-height:1.48;color:var(--ink2)}
+.nwa.clip{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.nwm{display:inline-block;margin:6px 0 0 15px;padding:4px 0;border:0;background:none;color:#fff;font-size:13px;font-weight:600;opacity:.75}
+.nwt{margin-top:10px;font-size:12px;color:var(--mute)}
+@media (hover:hover){ .nwm:hover{opacity:1} }
+
+/* News polish (independent review): calmer hierarchy, colored rule, matched heading inset, readable line length */
+.pnh{padding:0 4px 10px}
+@media (max-width:700px){ .pnh{padding:0 2px 10px} }
+.nwi{padding:16px}
+.nws{font-size:15.5px;font-weight:600;line-height:1.36}
+.nwa{font-size:14px;line-height:1.46;border-left-color:color-mix(in srgb,var(--tc,#5aa9ff) 70%,#fff)}
+.nws,.nwa{max-width:68ch}
+.nwm{margin:4px 0 0;padding:0;min-height:36px;display:inline-flex;align-items:center}
+@media (max-width:700px){ .nwm{min-height:44px} }
+.nwm[hidden]{display:none}
+.nwt{margin-top:8px;font-weight:500}
+.nwm:not([hidden])+.nwt{margin-top:0}
+.nwsk .gskel{padding:0;gap:10px}
+.nwsk .gskel i{height:14px}
+.nwsk .nwsk2{margin:14px 0 12px;padding-left:12px;border-left:3px solid rgba(255,255,255,.12)}
+.nwsk .nwsk2 i{height:10px}
 </style>
 </head>
 <body>
@@ -1013,7 +1041,7 @@ table.lb tr[data-prof]:hover td,table.bx tr[data-prof]:hover td{background:rgba(
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261129-043657'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261129-044350'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1146,8 +1174,8 @@ async function loadSleeper(full){
   Object.values(sl.data).forEach(d=>d.rosters.forEach(r=>(r.players||[]).forEach(p=>{ if(!sl.players[p]) unknown.add(p); })));
   if(unknown.size){
     let cache=null; try{ cache=JSON.parse(localStorage.getItem('slp_players')||'null'); }catch(e){}
-    if(!cache||Date.now()-cache.t>7*864e5){
-      try{ const all=await getJSON(`${SLP}/players/nfl`); const m={}; for(const [id,p] of Object.entries(all)){ if(p.position&&['QB','RB','WR','TE','K','DEF'].includes(p.position)) m[id]={name:p.position==='DEF'?`${p.first_name} ${p.last_name}`:`${p.first_name} ${p.last_name}`,pos:p.position,team:p.team,inj:p.injury_status}; } cache={t:Date.now(),m}; try{localStorage.setItem('slp_players',JSON.stringify(cache));}catch(e){} }catch(e){ console.warn('players list failed',e); }
+    if(!cache||cache.v!==2||Date.now()-cache.t>7*864e5){
+      try{ const all=await getJSON(`${SLP}/players/nfl`); const m={}; for(const [id,p] of Object.entries(all)){ if(p.position&&['QB','RB','WR','TE','K','DEF'].includes(p.position)) m[id]={name:p.position==='DEF'?`${p.first_name} ${p.last_name}`:`${p.first_name} ${p.last_name}`,pos:p.position,team:p.team,inj:p.injury_status,espn:p.espn_id||undefined}; } cache={t:Date.now(),v:2,m}; try{localStorage.setItem('slp_players',JSON.stringify(cache));}catch(e){} }catch(e){ console.warn('players list failed',e); }
     }
     if(cache) unknown.forEach(id=>{ if(cache.m[id]) sl.players[id]=cache.m[id]; });
   }
@@ -1593,10 +1621,32 @@ async function openProfile(id,src){
   if(!id) return; const sl=S.sleeper; S.openMu=null; S.prof.list=profList(id,src); S.prof.open=id; S.prof.season=S.prof.season||sl.season; S.prof.jump=true;
   renderProfile(); showModal(); profLoad(id);
 }
+/* ---------------- player news (ESPN fantasy news feed, per player) ---------------- */
+S.news={}; S.newsOpen=new Set();
+function espnIdOf(id){ const v=S.prof.cache[id]?.espn_id||S.sleeper.players[id]?.espn; return v?String(v):null; }
+const plain=t=>{ try{ return (new DOMParser().parseFromString(String(t||''),'text/html').body.textContent||'').replace(/\s+/g,' ').trim(); }catch(e){ return String(t||''); } }; // DOMParser never runs scripts/handlers
+async function loadNews(id){
+  const eid=espnIdOf(id); if(!eid) return; const n=S.news[id]; if(n&&(n.loading||Date.now()-n.at<5*60000)) return;
+  S.news[id]={...(n||{}),loading:true,at:n?.at||0};
+  try{ const j=await getJSON(`https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?limit=6&playerId=${eid}`);
+    const items=(j.feed||[]).map(x=>({id:String(x.id||x.headline||'').slice(0,80),sum:plain(x.headline||x.title),ana:plain(x.story||x.description),t:Date.parse(x.published||x.lastModified||0)||0})).filter(x=>x.sum||x.ana).sort((a,b)=>b.t-a.t).slice(0,3);
+    S.news[id]={items,at:Date.now()}; }
+  catch(e){ S.news[id]={items:n?.items||[],at:Date.now(),err:e.message}; }
+  if(S.prof.open) renderProfile();
+}
+function newsAgo(t){ if(!t) return ''; const m=Math.round((Date.now()-t)/60000); return m<60?`${Math.max(1,m)}m ago`:m<1440?`${Math.round(m/60)}h ago`:m<10080?`${Math.round(m/1440)}d ago`:new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); }
+function newsHTML(id){
+  const n=S.news[id]; if(!espnIdOf(id)) return '';
+  if(!n||(n.loading&&!n.items)) return `<div class="pnews"><div class="pnh">News</div><div class="nwi nwsk"><div class="gskel"><i style="width:100%"></i><i style="width:70%"></i></div><div class="gskel nwsk2"><i style="width:96%"></i><i style="width:88%"></i><i style="width:60%"></i></div><div class="gskel"><i style="width:60px"></i></div></div></div>`;
+  if(!n.items?.length) return '';
+  return `<div class="pnews"><div class="pnh">News</div>${n.items.map(x=>{ const k=id+'|'+x.id, open=S.newsOpen.has(k), long=x.ana.length>220;
+    return `<article class="nwi">${x.sum?`<p class="nws">${esc(x.sum)}</p>`:''}${x.ana&&x.ana!==x.sum?`<p class="nwa ${long&&!open?'clip':''}">${esc(x.ana)}</p>${long?`<button class="nwm" data-nx="${esc(k)}">${open?'Show less':'Show more'}</button>`:''}`:''}<div class="nwt">ESPN · ${newsAgo(x.t)}</div></article>`; }).join('')}</div>`;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-nx]'); if(!b) return; e.stopPropagation(); const k=b.dataset.nx; S.newsOpen.has(k)?S.newsOpen.delete(k):S.newsOpen.add(k); renderProfile(); },true);
 async function profLoad(id){
   S.prof.err=S.prof.err||{}; try{ await loadProfile(id,S.prof.season); delete S.prof.err[id]; }catch(e){ S.prof.err[id]=e.message; }
-  if(S.prof.open) renderProfile();
-  const L=S.prof.list||[], i=L.indexOf(id); for(const n of [L[i+1],L[i-1]]) if(n&&!S.prof.cache[n+'|'+S.prof.season]) loadProfile(n,S.prof.season).then(()=>{ if(S.prof.open) renderProfile(); }).catch(()=>{});
+  if(S.prof.open) renderProfile(); loadNews(id);
+  const L=S.prof.list||[], i=L.indexOf(id); for(const n of [L[i+1],L[i-1]]) if(n){ if(!S.prof.cache[n+'|'+S.prof.season]) loadProfile(n,S.prof.season).then(()=>{ if(S.prof.open) renderProfile(); loadNews(n); }).catch(()=>{}); else loadNews(n); }
 }
 async function loadProfile(id,season){
   const c=S.prof.cache; const k=id+'|'+season;
@@ -1624,6 +1674,7 @@ function renderProfile(){
   pager.style.setProperty('--shr',(2*PEEK/Math.max(1,pager.clientWidth)).toFixed(4));
   if(S.prof.jump){ S.prof.jump=false; pager.scrollLeft=i*stride(pager); }
   box.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);
+  requestAnimationFrame(()=>box.querySelectorAll('.nwa.clip').forEach(el=>{ const btn=el.nextElementSibling; if(btn?.classList.contains('nwm')) btn.hidden=el.scrollHeight<=el.clientHeight+1; }));
   box.querySelectorAll('[data-ps]').forEach(b=>b.onclick=async()=>{ S.prof.season=b.dataset.ps; renderProfile(); try{ await loadProfile(S.prof.open,S.prof.season); }catch(e){} renderProfile(); });
 }
 function profileHTML(id){
@@ -1647,6 +1698,7 @@ function profileHTML(id){
       <div class="prank"><div><b>${ss.pos_rank_ppr?'#'+ss.pos_rank_ppr:'—'}</b><small>${pos} rank · PPR</small></div><div><b>${ss.rank_ppr?'#'+ss.rank_ppr:'—'}</b><small>overall</small></div><div><b>${(ss.pts_ppr||0).toFixed(1)}</b><small>PPR pts</small></div><div><b>${ss.gp?((ss.pts_ppr||0)/ss.gp).toFixed(1):'—'}</b><small>per game</small></div><div class="bd">${badges}</div></div>
       ${p.injury_notes?`<div class="pnote">${esc(p.injury_notes)}</div>`:''}
     </div></div>
+  ${newsHTML(id)}
   <div class="ptabs"><b>Game logs</b><div class="grp">${seasons.map(y=>`<button data-ps="${y}" class="${y===season?'on':''}">${y}</button>`).join('')}</div></div>
   <div style="overflow:auto"><table class="glog"><thead><tr class="grp1"><th></th><th></th><th colspan="3">Fantasy</th>${groups.map(g=>`<th colspan="${g.n}">${g.name}</th>`).join('')}</tr><tr><th>Wk</th><th>Opp</th><th>Proj</th><th>FPTS</th><th>Snap%</th>${cols.map(c=>`<th>${c[2]}</th>`).join('')}</tr></thead><tbody>
   ${wkRows.map(r=>{ const st=r.st?.stats, pr=r.pr; const bye=!pr&&!st; const opp=pr?(pr.is_away_team?'@':'')+pr.opponent:(st&&r.st.opponent?r.st.opponent:'');
@@ -1888,35 +1940,6 @@ function reloadIfIdle(){ if(!S.newBuild) return; const busy=document.body.classL
   if(busy){ setTimeout(reloadIfIdle,3000); return; } saveUI(); try{ sessionStorage.setItem('keepView','1'); }catch(e){} location.replace(location.pathname+'?v='+encodeURIComponent(S.newBuild)); }
 setInterval(checkVersion,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 
-/* ---- hidden feasibility test for player news: open the site with ?newstest (optionally ?newstest=<ESPN athlete id>) ---- */
-(function newsTest(){
-  const q=new URLSearchParams(location.search); if(!q.has('newstest')) return;
-  const run=async()=>{
-    let id=q.get('newstest'); let who='';
-    if(!/^\d+$/.test(id||'')){ for(const sm of Object.values(S.summaries)){ const a=sm?.box?.[0]?.stats?.[0]?.athletes?.[0]?.athlete; if(a?.id){ id=a.id; who=a.displayName; break; } } }
-    if(!id){ id='4360310'; who='Trevor Lawrence (fallback id)'; }
-    const tests=[
-      ['Fantasy news, this player','https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?limit=5&playerId='+id],
-      ['Fantasy news, all players','https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?limit=5'],
-      ['Athlete overview','https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/'+id+'/overview'],
-      ['NFL news by athlete','https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=5&athlete='+id],
-      ['NFL news (general)','https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=5']];
-    const box=document.createElement('div'); box.id='newstest';
-    box.style.cssText='position:fixed;inset:12px;z-index:99;overflow:auto;background:#0b0f1c;color:#fff;border-radius:18px;padding:16px;font:13px/1.4 -apple-system,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.2)';
-    box.innerHTML=`<b style="font-size:17px">News feed test</b><div style="color:#aaa;margin:4px 0 12px">ESPN athlete id ${esc(id)} ${esc(who)} · screenshot this and send it back</div><button onclick="this.parentNode.remove()" style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:#333;color:#fff;font-size:18px">×</button>`;
-    document.body.appendChild(box);
-    for(const [name,url] of tests){
-      const row=document.createElement('div'); row.style.cssText='padding:10px 0;border-top:1px solid #333'; row.innerHTML=`<b>${esc(name)}</b><div style="color:#888;word-break:break-all;font-size:11px">${esc(url)}</div><div>…</div>`; box.appendChild(row);
-      const out=row.lastChild;
-      try{ const r=await fetch(url,{cache:'no-store'}); const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch(e){}
-        const items=j?(j.feed||j.articles||j.news?.articles||j.news||j.items||[]):[]; const arr=Array.isArray(items)?items:[];
-        const first=arr[0]||{}; const head=first.headline||first.title||''; const body=first.story||first.description||first.body||'';
-        out.innerHTML=`<span style="color:${r.ok?'#4cde6e':'#ff6b63'}">HTTP ${r.status}</span> · ${j?'JSON':'not JSON'} · ${arr.length} item(s)`+(j&&!arr.length?` · keys: ${esc(Object.keys(j).slice(0,8).join(', '))}`:'')+(head?`<div style="margin-top:6px"><b>${esc(head)}</b></div>`:'')+(body?`<div style="color:#ccc">${esc(String(body).replace(/<[^>]+>/g,' ').slice(0,240))}…</div>`:'')+(first.published||first.lastModified?`<div style="color:#888">${esc(first.published||first.lastModified)}</div>`:'');
-      }catch(e){ out.innerHTML=`<span style="color:#ff6b63">Blocked / failed: ${esc(e.message)}</span>`; }
-    }
-  };
-  setTimeout(run,4000); // let the scoreboard and game summaries load first so we can use a real player's id
-})();
 restoreUI();
 (function(){ if(!document.querySelector(`.tabs button[data-v=${S.view}]`)) S.view='games'; syncTabs(); })();
 refresh(); schedule();
