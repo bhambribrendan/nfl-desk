@@ -57,6 +57,9 @@ State object `S`; `getJSON`; `loadGames/normGame/normSummary`; `classifyPlay/bui
 As of Nov 28 2026 the cloud sandbox's network blocks ESPN and Sleeper entirely (proxy 403), so curl can't feed the page either. Instead, load the page with all non-file requests aborted, then inject mock state into `S` (players, `sleeper.data` league/rosters/users/matchups, `statsById`/`projById`, `games`, `plays`) via `page.evaluate` and call `render()`; mock games need `period`/`clockSec` or live projections show NaN. If network access is restored, the curl approach below still applies.
 Headless Chromium can't reach the APIs directly in the cloud sandbox; use Playwright with a `page.route` handler that fulfils ESPN/Sleeper requests via `curl` (default curl user agent — `-A Mozilla` makes ESPN return HTML), abort `espncdn`/`sleepercdn` image hosts, and seed `localStorage.slp_user`. Run the JS through `node --check` after edits; screenshot desktop (1400 px) and iPhone 14 in both color schemes.
 
+## App icon (Dec 5 2026)
+Home-screen icon: white football with navy laces on the Games-tab navy gradient, red "live" dot top-right. PNGs in `icons/` (180 for iOS `apple-touch-icon`, 192/512 for `manifest.webmanifest`); iOS ignores SVG touch icons, which is why the old inline SVG never showed. Home-screen name is "Sunday Desk". iOS only picks up a new icon when the shortcut is re-added.
+
 ## Performance rules (smoothness audit, Nov 29 2026)
 - `put()` skips the morph when the HTML string is identical (`el._html`), so a no-change 6 s poll costs ~nothing.
 - While a game sheet or player card is open, the background view is not re-rendered (`S.bgDirty`); it catches up ~0.4 s after the sheet closes.
