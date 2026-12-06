@@ -1070,6 +1070,13 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .eerr{color:#FF8A7A;font-size:14px;margin:0 0 10px}
 .eld{flex:1;color:var(--mute);font-size:14px;align-self:center}
 .setting.slp+.setting.slp{margin-top:10px}
+.bx td:first-child{white-space:normal;width:100%}
+.bx .ph{align-items:center}
+.bxm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:3px}
+.bxm>span:first-child{align-self:flex-start}
+.bxl{font-weight:400;font-size:var(--t-foot);color:var(--ink2);line-height:1.35}
+.bx td{padding-top:11px;padding-bottom:11px}
+.bx td:nth-child(2){min-width:38px}.bx td:nth-child(3){min-width:44px}
 </style>
 </head>
 <body>
@@ -1105,7 +1112,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-163324'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-164548'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -2039,7 +2046,7 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
     all.sort((a,b)=>b.pts-a.pts||(b.proj||0)-(a.proj||0));
     h+=``;
     for(const t of [g.away,g.home]){ const rows=all.filter(r=>r.team===t.abbr); if(!rows.length) continue;
-      h+=`<table class="bx"><caption>${t.full}</caption><thead><tr><th>Player</th><th style="text-align:left">Line</th><th>Proj</th><th>FPTS</th></tr></thead><tbody>${rows.map(r=>{const pid=r.sid||idByName(r.name)||'', k=ownKind(pid);return `<tr data-prof="${pid}"><td><span class="ph"><img class="${oImg(k)}" src="${r.head||(r.sid?thumb(r.sid,r.pos):'')}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(r.name)} <span style="color:var(--mute);font-weight:400">${r.pos}</span></span></span></td><td style="text-align:left;white-space:normal;color:var(--ink2)">${r.line.length?esc(r.line.join(' · ')):'<span style="color:var(--mute)">no stats yet</span>'}</td><td class="num" style="color:var(--mute)">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="fp num">${r.pts.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
+      h+=`<table class="bx"><caption>${t.full}</caption><thead><tr><th>Player</th><th>Proj</th><th>FPTS</th></tr></thead><tbody>${rows.map(r=>{const pid=r.sid||idByName(r.name)||'', k=ownKind(pid);return `<tr data-prof="${pid}"><td><span class="ph"><img class="${oImg(k)}" src="${r.head||(r.sid?thumb(r.sid,r.pos):'')}" alt="" ${IMGERR}><span class="bxm"><span class="${oNm(k)}">${esc(r.name)} <span style="color:var(--mute);font-weight:400">${r.pos}</span></span><span class="bxl">${r.line.length?esc(r.line.join(' · ')):'no stats yet'}</span></span></span></td><td class="num" style="color:var(--mute)">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="fp num">${r.pts.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
   } else if(S.detailTab==='plays'){
     const pl=[...sm.plays].reverse();
     h+=``+pl.map(p=>{const tags=classifyPlay(p);return `<div class="pl ${tags.length?'big':''} ${p.scoringPlay?'score':''}"><span class="when">${p.clock?.displayValue||''} ${ord(p.period?.number)}<br>${p.driveTeam||''}</span><span>${tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}${esc(p.text)}${(w=>w?`<span class="who">${w}</span>`:'')(playChips({g,team:p.driveTeam,full:p.text,text:p.text}))}</span></div>`}).join('');

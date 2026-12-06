@@ -80,3 +80,4 @@ Public ESPN leagues work alongside Sleeper (verified from his iPhone with league
 
 ## Persistence (localStorage)
 `slp_user`, `slp_league`, `ui` (view, play filters `pf`, sort, seen plays), `topKey`, `pmode`, `injsnap`/`injlog`, `slp_players` cache.
+- Box score rows (Dec 6 2026): no separate Line column. Each row is photo, full name + position, with the stat line in smaller gray text under the name; Proj and FPTS stay on the right. (Chosen over a stacked first/last name and over a labeled stat grid.)
