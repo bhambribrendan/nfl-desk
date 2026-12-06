@@ -1,4 +1,4 @@
-# NFL Sunday Desk — what it is and how it's built
+# Sunday Desk — what it is and how it's built
 
 Single-file dashboard (`index.html`, no build step) hosted at https://bhambribrendan.github.io/nfl-desk/ (GitHub repo `bhambribrendan/nfl-desk`, branch `main`, Pages serves the root). Publishing = commit the new `index.html` to `main`; Pages rebuilds in a minute or two. This spec lives in the repo at `claude/nfl-sunday-desk-spec.md`.
 
@@ -95,3 +95,5 @@ Public ESPN leagues work alongside Sleeper (verified from his iPhone with league
 - No red live/unread dots anywhere on the main screens (Dec 6 2026): removed from the clock on live game rows, from the top-right menu pill, and the unread count next to Plays in the menu. The white possession dot beside a team name stays.
 - Plays tab: the "My players" filter button only appears once fantasy teams are loaded (at least one of the user's starters known); otherwise it is hidden, not disabled (Dec 6 2026).
 - Games tab Final / Live / Upcoming tabs show words only, no counts (Dec 6 2026; he tried count badges first and then chose no counts).
+
+- Name (Dec 6 2026): the app is called "Sunday Desk", with no "NFL" prefix, in the page title, home-screen name and docs. The repo and URL are still `nfl-desk`.
