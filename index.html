@@ -1089,6 +1089,10 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .tdl{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09);font-size:14px;line-height:1.4;color:#fff}
 .tdl span{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
 .tdl i{font-style:normal;color:var(--mute)}.tdl em{font-style:normal;font-weight:700;color:var(--mine,#4CDE7A);margin-left:2px}.tdl em.neg{color:var(--opp,#FF8A7A)}
+.tbar{position:relative;height:8px;border-radius:9px;background:rgba(255,255,255,.12);margin:4px 0 10px}
+.tbar i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:#fff;transition:width .4s}.tbar.up i{background:var(--mine,#4CDE7A)}.tbar.dn i{background:var(--opp,#FF8A7A)}
+.tbar u{position:absolute;top:-4px;width:2px;height:16px;margin-left:-1px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px rgba(10,14,24,.9)}
+.tbl{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.tbl b{font-size:26px;font-weight:800;font-family:var(--f-round);color:#fff}.tbl span{color:var(--mute);font-size:13.5px}
 </style>
 </head>
 <body>
@@ -1124,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-191727'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-192216'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1928,26 +1932,39 @@ function todayHTML(id){
   const tdw=v=>v?` and ${v===1?'a touchdown':numw(v)+' touchdowns'}`:'';
   const rush=n('rush_att')?`${pl(n('rush_att'),'carry','carries')} for ${pl(n('rush_yd'),'yard')}${tdw(n('rush_td'))}`:'';
   const rec=n('rec')||n('rec_tgt')?`${pl(n('rec'),'catch','catches')} for ${pl(n('rec_yd'),'yard')}${tdw(n('rec_td'))}${n('rec_tgt')>n('rec')?` on ${pl(n('rec_tgt'),'target')}`:''}`:'';
-  let line='';
-  if(p.pos==='QB'){ if(n('pass_att')) line=`${n('pass_cmp')} of ${n('pass_att')} for ${pl(n('pass_yd'),'yard')}${n('pass_td')?`, ${pl(n('pass_td'),'touchdown')}`:''}${n('pass_int')?` and ${pl(n('pass_int'),'interception')}`:''}`;
-    if(n('rush_yd')>=10||n('rush_td')) line+=`${line?', plus ':''}${n('rush_yd')} on the ground${tdw(n('rush_td'))}`; }
-  else if(p.pos==='K'){ if(n('fga')||n('xpa')) line=`${n('fgm')} of ${n('fga')} on field goals, ${n('xpm')} of ${n('xpa')} on extra points`; }
-  else { const a=p.pos==='RB'?[rush,rec]:[rec,rush]; line=a.filter(Boolean).join(', plus '); }
-  const pts=n('pts_ppr'), pr=sl.projById?.[id]?.stats?.pts_ppr, played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
-  let verdict, tail='', none=!line;
-  if(!line){ verdict=played<.15?'Just getting started.':'Still waiting.'; line=p.pos==='QB'?'No pass attempts yet':p.pos==='K'?'No kicks yet':'No touches yet'; }
-  else if(pr!=null&&pts>=pr) verdict=pts>=25?'On fire.':'Cooking.';
-  else if(p.pos==='QB'&&n('pass_int')+n('fum_lost')>=2) verdict='Sloppy.';
-  else if(played<.1&&pts<4) verdict='Just getting started.';
-  else verdict=d>=6?'Cooking.':d>=2?'Rolling.':d>-2?'On schedule.':d>-6?'Quiet so far.':played>.5?'Rough one.':'Slow start.';
-  if(pr!=null){ const half=/half/i.test(g.detail||'')?' at the half':g.period<=2?' before halftime':'';
-    tail=pts>=pr?`, already past his ${pr.toFixed(1)} projection${half}`:d>1?`, ahead of pace for his ${pr.toFixed(1)} projection`:d<-1?`, behind pace for his ${pr.toFixed(1)} projection`:`, right on pace for ${pr.toFixed(1)}`; }
-  const body=none?`${line}.`:`${capw(line)}. That's ${pl(+pts.toFixed(1),'point')}${tail}.`;
+  const L=lastNm(p.name), pts=n('pts_ppr'), pr=sl.projById?.[id]?.stats?.pts_ppr, played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
+  const tds=n('rush_td')+n('rec_td'), yds=n('rush_yd')+n('rec_yd'), both=(a,b)=>a&&b?`${a}, plus ${b}`:a||b;
+  let s1='';
+  if(p.pos==='QB'){ const att=n('pass_att'), ypa=att?n('pass_yd')/att:0, to=n('pass_int')+n('fum_lost');
+    const pass=`${n('pass_cmp')} of ${att} for ${pl(n('pass_yd'),'yard')}${n('pass_td')?`${n('pass_int')?',':' and'} ${pl(n('pass_td'),'touchdown')}`:''}${n('pass_int')?` and ${pl(n('pass_int'),'interception')}`:''}`;
+    const run=n('rush_yd')>=10||n('rush_td')?`${n('rush_yd')} on the ground${tdw(n('rush_td'))}`:'';
+    const legs=n('rush_yd')*.1+n('rush_td')*6, arm=n('pass_yd')*.04+n('pass_td')*4;
+    if(!att&&!run) s1=`${L} hasn't thrown a pass yet.`;
+    else if(legs>arm&&legs>=4) s1=`${L} is doing it with his legs: ${pl(n('rush_yd'),'rushing yard')}${tdw(n('rush_td'))}, to go with ${att>=8&&ypa<5.5?'a chilly ':ypa>=8.5?'a sharp ':''}${n('pass_cmp')} of ${att} for ${n('pass_yd')} through the air.`;
+    else if(to>=2) s1=`${L} keeps giving it away: ${both(pass,run)}.`;
+    else if(n('pass_td')>=2||(att>=10&&ypa>=8.5)) s1=`${L} is dealing: ${both(pass,run)}.`;
+    else if(att>=8&&ypa<5.5&&!n('pass_td')) s1=`${L} can't find a rhythm: ${both(pass,run)}.`;
+    else s1=`${L} is keeping it steady: ${both(pass,run)}.`; }
+  else if(p.pos==='K'){ const miss=(n('fga')-n('fgm'))+(n('xpa')-n('xpm')), k=`${n('fgm')} of ${n('fga')} on field goals and ${n('xpm')} of ${n('xpa')} on extra points`;
+    s1=!(n('fga')||n('xpa'))?`${L} hasn't been called on yet.`:miss?`${L} has left points out there: ${k}.`:`${L} has been automatic: ${k}.`; }
+  else { const A=p.pos==='RB'?both(rush,rec):both(rec,rush), tg=n('rec_tgt');
+    if(!A) s1=`${L} hasn't touched the ball yet.`;
+    else if(tds>=2) s1=`${L} keeps finding the end zone: ${A}.`;
+    else if(p.pos==='RB'&&n('rec_yd')>n('rush_yd')&&n('rec')>=3) s1=`${L} is doing his damage as a receiver: ${both(rec,rush)}.`;
+    else if(p.pos==='RB'&&yds>=100) s1=`${L} is running wild: ${A}.`;
+    else if(p.pos!=='RB'&&n('rec_yd')>=100) s1=`${L} is torching the secondary: ${A}.`;
+    else if(p.pos==='RB'&&n('rush_att')>=8&&n('rush_yd')/n('rush_att')<3) s1=`${L} is finding no room: ${A}.`;
+    else if(p.pos!=='RB'&&tg>=5&&n('rec')/tg<=.4) s1=`${L} is getting looks but not much else: ${A}.`;
+    else if(p.pos!=='RB'&&tg<=2&&played>.4&&!tds) s1=`${L} has barely been heard from: ${A}.`;
+    else s1=d>=2?`${L} is ${p.pos==='RB'?'moving the chains':'getting open'}: ${A}.`:d<=-2?`It's been a quiet one for ${L}: ${A}.`:`${L} is getting steady work: ${A}.`; }
+  const col=pr==null?'':pts>=pr||d>1?'up':d<-1?'dn':'';
+  const s2=pr==null?`That's ${pl(+pts.toFixed(1),'point')}.`:`That's ${pl(+pts.toFixed(1),'point')}, ${pts>=pr?'already past':d>1?'ahead of pace for':d<-1?'behind pace for':'right on pace for'} his ${pr.toFixed(1)} projection.`;
+  const bar=pr>0?`<div class="tbar ${col}"><i style="width:${Math.max(0,Math.min(100,pts/pr*100)).toFixed(0)}%"></i><u style="left:${Math.min(100,played*100).toFixed(0)}%"></u></div><div class="tbl"><b class="num">${pts.toFixed(1)}</b><span>of his ${pr.toFixed(1)} projection</span></div>`:'';
   // last play this player was part of, with the points it was worth
   let last=''; const sm=S.summaries[g.id];
   if(sm){ for(let i=sm.plays.length-1;i>=0;i--){ const r=sm.plays[i], q={g,team:r.driveTeam,full:r.text,text:r.text}; const f=playFantasy(q).find(z=>z.id===id); if(!f) continue;
       const v=f.pts; last=`<div class="tdl"><span>Last touch</span>${esc(shortPlay(r.text,classifyPlay(r)))} <i>${r.clock?.displayValue||''} ${ord(r.period?.number)}</i>${v?` <em class="${v<0?'neg':''}">${v>0?'+':'−'}${Math.abs(v).toFixed(1)}</em>`:''}</div>`; break; } }
-  return `<div class="pnews today"><div class="pnh">Today <span class="lv">Live · ${esc(g.detail||'')}</span></div><div class="nwi"><p class="tdy"><b>${verdict}</b> ${esc(body)}</p>${last}</div></div>`;
+  return `<div class="pnews today"><div class="pnh">Today <span class="lv">Live · ${esc(g.detail||'')}</span></div><div class="nwi">${bar}<p class="tdy">${esc(s1+' '+s2)}</p>${last}</div></div>`;
 }
 function newsHTML(id){
   const n=S.news[id];
