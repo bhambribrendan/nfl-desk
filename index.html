@@ -1124,7 +1124,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-191327'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-191727'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1941,7 +1941,7 @@ function todayHTML(id){
   else if(played<.1&&pts<4) verdict='Just getting started.';
   else verdict=d>=6?'Cooking.':d>=2?'Rolling.':d>-2?'On schedule.':d>-6?'Quiet so far.':played>.5?'Rough one.':'Slow start.';
   if(pr!=null){ const half=/half/i.test(g.detail||'')?' at the half':g.period<=2?' before halftime':'';
-    tail=pts>=pr?`, already past the ${pr.toFixed(1)} projection${half}`:d>1?`, ahead of pace for the ${pr.toFixed(1)} projection`:d<-1?`, behind pace for the ${pr.toFixed(1)} projection`:`, right on pace for ${pr.toFixed(1)}`; }
+    tail=pts>=pr?`, already past his ${pr.toFixed(1)} projection${half}`:d>1?`, ahead of pace for his ${pr.toFixed(1)} projection`:d<-1?`, behind pace for his ${pr.toFixed(1)} projection`:`, right on pace for ${pr.toFixed(1)}`; }
   const body=none?`${line}.`:`${capw(line)}. That's ${pl(+pts.toFixed(1),'point')}${tail}.`;
   // last play this player was part of, with the points it was worth
   let last=''; const sm=S.summaries[g.id];
