@@ -1079,6 +1079,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .bx td:nth-child(2){min-width:38px}.bx td:nth-child(3){min-width:44px}
 .rhl{font-weight:800;font-size:21px;line-height:1.2;letter-spacing:-.01em;color:#fff;margin-bottom:6px}
 .gd .recap{font-size:var(--t-body);margin-bottom:16px}
+.fclear{display:block;width:100%;margin:16px 0 18px;min-height:48px;color:#FF8A7A;border-radius:999px}
 </style>
 </head>
 <body>
@@ -1114,7 +1115,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-185816'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-190359'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1801,7 +1802,7 @@ function renderFantasy(){
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
   h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=ownKind(r.id);return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
-  if(!none) h+=`<div class="sect">Sleeper account</div>`+setting+espnSettingsHTML();
+  if(!none) h+=`<div class="sect">Sleeper account</div>`+setting+espnSettingsHTML()+`<button class="tbtn fclear" id="fclear">Clear fantasy leagues</button>`;
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
 function injuryNews(){
@@ -2016,6 +2017,10 @@ function sizeBoard(){ // Top scorers: show 15 rows, scroll the rest inside the p
 function wireFantasy(){ requestAnimationFrame(sizeBoard); wireEspn();
   const lw=document.querySelector('.lbwrap'); if(lw&&!lw._sx){ lw._sx=1; lw.addEventListener('scroll',()=>$('#v-fantasy').classList.toggle('lbsx',lw.scrollLeft>4),{passive:true}); } // compact name column while scrolled sideways const lm=$('#lbmore'); if(lm) lm.onclick=()=>{ S.lbLimit=(S.lbLimit||50)+50; render(); };
   const su=$('#slpuser'); if(su){ su.onfocus=()=>{ const go=()=>su.scrollIntoView({block:'center',behavior:'smooth'}); setTimeout(go,300); window.visualViewport&&visualViewport.addEventListener('resize',go,{once:true}); }; su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
+  const fc=$('#fclear'); if(fc) fc.onclick=(async()=>{ if(!confirm('Remove your Sleeper username and ESPN leagues from this device?')) return;
+    const sl=S.sleeper; localStorage.setItem('slp_user',''); localStorage.removeItem('slp_league'); saveEspnCfg([]);
+    sl.username=''; sl.draftUser=null; S.espnDraft=''; sl.user=null; sl.league=null; sl.leagues=[]; sl.data={}; sl.espnErr={}; sl.userErr=''; sl.mine={}; sl.opp={};
+    try{ await loadSleeper(true); }catch(e){} window.scrollTo(0,0); render(); });
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
   document.querySelectorAll('.lgtabs button').forEach(b=>b.onclick=()=>{ S.sleeper.league=b.dataset.l; localStorage.setItem('slp_league',b.dataset.l); render(); });
   document.querySelectorAll('.lb-ctl [data-p]').forEach(b=>b.onclick=()=>{ const p=b.dataset.p; S.lbSel.has(p)?S.lbSel.delete(p):S.lbSel.add(p); S.lbLimit=50; const w=document.querySelector('.lbwrap'); if(w) w.scrollTop=0; render(); });
