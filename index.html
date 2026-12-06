@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-201200'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-201636'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1689,8 +1689,7 @@ function render(){ fmtNow();
   saveUI();
   $('#wk').textContent=S.weekLabel||'';
 
-  $('#cnt-plays').textContent=S.plays.filter(p=>!S.seen.has(p.id)).length||'';
-  $('#mp').classList.toggle('new',!!$('#cnt-plays').textContent&&S.view!=='plays');
+  /* no unread badge on Plays and no dot on the menu pill (removed Dec 6 2026) */
   renderMenuLeagues();
   const covered=$('#dr').classList.contains('on')||$('#modal').classList.contains('on');
   if(covered) S.bgDirty=true; else { S.bgDirty=false; keepScroll(()=>{ if(S.view==='games') renderGames(); else if(S.view==='plays') renderPlays(); else renderFantasy(); }); }
@@ -1725,7 +1724,7 @@ function gameRow(g){
   const top=pre?new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):esc(g.detail);
   const sub=pre?esc(g.odds||g.tv||''):live?(g.sit.down?`${esc(g.sit.down)}${g.sit.pos?' · '+esc(g.sit.pos):''}`:esc(g.tv||'')):'';
   const chips=myChips(g);
-  return `<div class="gr mod ${live?'live':''} ${live&&g.sit.rz?'rz':''}" data-g="${g.id}" tabindex="0">${side(g.away,g.home,'sa')}<div class="gc"><b>${live?'<i class="ld"></i>':''}${top}</b>${sub?`<small>${sub}</small>`:''}</div>${side(g.home,g.away,'sh')}${chips?`<div class="gx">${chips}</div>`:''}</div>`;
+  return `<div class="gr mod ${live?'live':''} ${live&&g.sit.rz?'rz':''}" data-g="${g.id}" tabindex="0">${side(g.away,g.home,'sa')}<div class="gc"><b>${top}</b>${sub?`<small>${sub}</small>`:''}</div>${side(g.home,g.away,'sh')}${chips?`<div class="gx">${chips}</div>`:''}</div>`;
 }
 /* ---------------- render: big plays ---------------- */
 const TAGN={TD:'Touchdown',FG:'Field goal',TO:'Turnover',BIG:'20+ yards',INJ:'Injury',RZ:'Red zone',SAFETY:'Safety'};
@@ -2318,7 +2317,7 @@ function gamePage(g,active){
   const tm=t=>`<div class="ht2"><img src="${logoD(t)}" alt="" ${LOGOERR}><b>${esc(t.name)}</b><small>${esc(t.rec)}</small></div>`;
   const when=new Date(g.date);
   const mid=pre?`<b class="hz">${when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</b><small>${when.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}</small>`
-    :`<div class="hsc num"><span class="${fin&&A.score<H.score?'lose':''}">${A.score}</span><i>–</i><span class="${fin&&H.score<A.score?'lose':''}">${H.score}</span></div><small class="${live?'lv':''}">${live?'<i class="ld"></i>':''}${esc(g.detail)}</small>`;
+    :`<div class="hsc num"><span class="${fin&&A.score<H.score?'lose':''}">${A.score}</span><i>–</i><span class="${fin&&H.score<A.score?'lose':''}">${H.score}</span></div><small class="${live?'lv':''}">${esc(g.detail)}</small>`;
   const cmid=pre?when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):`${A.score} – ${H.score}`;
   let mods='';
   if(active){
