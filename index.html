@@ -1084,6 +1084,11 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .bxpick button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:none;border:0;border-radius:10px;font:inherit;font-weight:500;font-size:15px;color:var(--ink2)}
 .bxpick button.on{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
 .bxpick img{width:24px;height:24px;object-fit:contain}
+.today .pnh{display:flex;align-items:baseline;gap:10px}.today .lv{font-size:13px;font-weight:600;color:#FF6B6B}
+.tdy{margin:0;font-size:15.5px;line-height:1.5;color:var(--ink2)}.tdy b{color:#fff;font-weight:800}
+.tdl{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09);font-size:14px;line-height:1.4;color:#fff}
+.tdl span{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
+.tdl i{font-style:normal;color:var(--mute)}.tdl em{font-style:normal;font-weight:700;color:var(--mine,#4CDE7A);margin-left:2px}.tdl em.neg{color:var(--opp,#FF8A7A)}
 </style>
 </head>
 <body>
@@ -1119,7 +1124,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-190815'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-191327'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1915,6 +1920,35 @@ function prefetchMatchupNews(){ // fetch news for everyone in the shown matchup,
   const due=ids.filter(id=>S.sleeper.players[id]?.pos!=='DEF'&&!(S.news[id]&&(S.news[id].loading||Date.now()-S.news[id].at<15*60000)));
   if(!due.length) return; let i=0; const next=()=>{ const id=due[i++]; if(id) loadNews(id).finally(next); }; next(); next(); next(); }
 function newsAgo(t){ if(!t) return ''; const m=Math.round((Date.now()-t)/60000); return m<60?`${Math.max(1,m)}m ago`:m<1440?`${Math.round(m/60)}h ago`:m<10080?`${Math.round(m/1440)}d ago`:new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); }
+/* ---------------- player card: "Today" while the player's game is live ---------------- */
+function todayHTML(id){
+  const sl=S.sleeper, p=sl.players[id]; if(!p?.team||p.pos==='DEF') return '';
+  const x=teamOf(TEAMMAP[p.team]||p.team); if(!x||x.g.state!=='in') return '';
+  const g=x.g, st=sl.statsById?.[id]?.stats||{}, n=k=>+st[k]||0, pl=(v,w,ws)=>`${v} ${v===1?w:(ws||w+'s')}`;
+  const tdw=v=>v?` and ${v===1?'a touchdown':numw(v)+' touchdowns'}`:'';
+  const rush=n('rush_att')?`${pl(n('rush_att'),'carry','carries')} for ${pl(n('rush_yd'),'yard')}${tdw(n('rush_td'))}`:'';
+  const rec=n('rec')||n('rec_tgt')?`${pl(n('rec'),'catch','catches')} for ${pl(n('rec_yd'),'yard')}${tdw(n('rec_td'))}${n('rec_tgt')>n('rec')?` on ${pl(n('rec_tgt'),'target')}`:''}`:'';
+  let line='';
+  if(p.pos==='QB'){ if(n('pass_att')) line=`${n('pass_cmp')} of ${n('pass_att')} for ${pl(n('pass_yd'),'yard')}${n('pass_td')?`, ${pl(n('pass_td'),'touchdown')}`:''}${n('pass_int')?` and ${pl(n('pass_int'),'interception')}`:''}`;
+    if(n('rush_yd')>=10||n('rush_td')) line+=`${line?', plus ':''}${n('rush_yd')} on the ground${tdw(n('rush_td'))}`; }
+  else if(p.pos==='K'){ if(n('fga')||n('xpa')) line=`${n('fgm')} of ${n('fga')} on field goals, ${n('xpm')} of ${n('xpa')} on extra points`; }
+  else { const a=p.pos==='RB'?[rush,rec]:[rec,rush]; line=a.filter(Boolean).join(', plus '); }
+  const pts=n('pts_ppr'), pr=sl.projById?.[id]?.stats?.pts_ppr, played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
+  let verdict, tail='', none=!line;
+  if(!line){ verdict=played<.15?'Just getting started.':'Still waiting.'; line=p.pos==='QB'?'No pass attempts yet':p.pos==='K'?'No kicks yet':'No touches yet'; }
+  else if(pr!=null&&pts>=pr) verdict=pts>=25?'On fire.':'Cooking.';
+  else if(p.pos==='QB'&&n('pass_int')+n('fum_lost')>=2) verdict='Sloppy.';
+  else if(played<.1&&pts<4) verdict='Just getting started.';
+  else verdict=d>=6?'Cooking.':d>=2?'Rolling.':d>-2?'On schedule.':d>-6?'Quiet so far.':played>.5?'Rough one.':'Slow start.';
+  if(pr!=null){ const half=/half/i.test(g.detail||'')?' at the half':g.period<=2?' before halftime':'';
+    tail=pts>=pr?`, already past the ${pr.toFixed(1)} projection${half}`:d>1?`, ahead of pace for the ${pr.toFixed(1)} projection`:d<-1?`, behind pace for the ${pr.toFixed(1)} projection`:`, right on pace for ${pr.toFixed(1)}`; }
+  const body=none?`${line}.`:`${capw(line)}. That's ${pl(+pts.toFixed(1),'point')}${tail}.`;
+  // last play this player was part of, with the points it was worth
+  let last=''; const sm=S.summaries[g.id];
+  if(sm){ for(let i=sm.plays.length-1;i>=0;i--){ const r=sm.plays[i], q={g,team:r.driveTeam,full:r.text,text:r.text}; const f=playFantasy(q).find(z=>z.id===id); if(!f) continue;
+      const v=f.pts; last=`<div class="tdl"><span>Last touch</span>${esc(shortPlay(r.text,classifyPlay(r)))} <i>${r.clock?.displayValue||''} ${ord(r.period?.number)}</i>${v?` <em class="${v<0?'neg':''}">${v>0?'+':'−'}${Math.abs(v).toFixed(1)}</em>`:''}</div>`; break; } }
+  return `<div class="pnews today"><div class="pnh">Today <span class="lv">Live · ${esc(g.detail||'')}</span></div><div class="nwi"><p class="tdy"><b>${verdict}</b> ${esc(body)}</p>${last}</div></div>`;
+}
 function newsHTML(id){
   const n=S.news[id];
   if(n&&!n.loading&&!n.items?.length) return ''; // nothing to show (no ESPN match or no short notes)
@@ -1981,7 +2015,7 @@ function profileHTML(id){
       <div class="prank"><div><b>${ss.pos_rank_ppr?'#'+ss.pos_rank_ppr:'—'}</b><small>${pos} rank · PPR</small></div><div><b>${ss.rank_ppr?'#'+ss.rank_ppr:'—'}</b><small>overall</small></div><div><b>${(ss.pts_ppr||0).toFixed(1)}</b><small>PPR pts</small></div><div><b>${ss.gp?((ss.pts_ppr||0)/ss.gp).toFixed(1):'—'}</b><small>per game</small></div><div class="bd">${badges}</div></div>
       ${p.injury_notes?`<div class="pnote">${esc(p.injury_notes)}</div>`:''}
     </div></div>
-  ${newsHTML(id)}
+  ${todayHTML(id)}${newsHTML(id)}
   <div class="ptabs"><b>Game logs</b><div class="grp">${seasons.map(y=>`<button data-ps="${y}" class="${y===season?'on':''}">${y}</button>`).join('')}</div></div>
   <div style="overflow:auto"><table class="glog"><thead><tr class="grp1"><th></th><th></th><th colspan="3">Fantasy</th>${groups.map(g=>`<th colspan="${g.n}">${g.name}</th>`).join('')}</tr><tr><th>Wk</th><th>Opp</th><th>Proj</th><th>FPTS</th><th>Snap%</th>${cols.map(c=>`<th>${c[2]}</th>`).join('')}</tr></thead><tbody>
   ${wkRows.map(r=>{ const st=r.st?.stats, pr=r.pr; const bye=!pr&&!st; const opp=pr?(pr.is_away_team?'@':'')+pr.opponent:(st&&r.st.opponent?r.st.opponent:'');
