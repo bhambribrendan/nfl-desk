@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-193255'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-195332'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -2168,7 +2168,7 @@ function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=o
 /* ---------------- render: game detail drawer ---------------- */
 let lockY=0;
 function lockBody(on){ const b=document.body; const isLocked=b.classList.contains('lock'); if(on&&!isLocked){ lockY=window.scrollY; b.style.top=(-lockY)+'px'; b.classList.add('lock'); } else if(!on&&isLocked){ if($('#dr').classList.contains('on')||$('#modal').classList.contains('on')) return; b.classList.remove('lock'); b.style.top=''; window.scrollTo(0,lockY); } }
-function openGame(id){ menu(false); S.openGame=id; S.detailTab=S.detailTab||'summary'; S.sheetJump=true; renderDetail(); $('#ov').classList.add('on'); lockBody(true); document.body.classList.add('sheet-open'); requestAnimationFrame(()=>$('#dr').classList.add('on')); }
+function openGame(id){ menu(false); S.openGame=id; S.detailTab='summary'; S.sheetJump=true; renderDetail(); $('#ov').classList.add('on'); lockBody(true); document.body.classList.add('sheet-open'); requestAnimationFrame(()=>$('#dr').classList.add('on')); }
 function closeGame(){ if(!S.openGame&&!$('#dr').classList.contains('on')) return; S.openGame=null; $('#ov').classList.remove('on'); $('#dr').classList.remove('on'); document.body.classList.remove('sheet-open'); lockBody(false); if(S.bgDirty) setTimeout(render,420); }
 /* shared card pager: cards start inset with neighbours peeking, grow to full width as you scroll down */
 const PEEK=20, OVERLAP=32; // visible inset per side at the top, and how far neighbouring cards overlap
