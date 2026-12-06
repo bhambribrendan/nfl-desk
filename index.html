@@ -1131,7 +1131,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-202047'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-202206'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1714,7 +1714,7 @@ function gameSeg(){ if(S.gseg) return S.gseg; const n=k=>S.games.filter(g=>g.sta
 function renderGames(){
   const seg=gameSeg(), cnt=k=>S.games.filter(g=>g.state===k).length;
   let h=matchupStrip();
-  h+=`<div class="seg3 grp">${[['post','Final'],['in','Live'],['pre','Upcoming']].map(([k,l])=>`<button data-gs="${k}" class="${seg===k?'on':''}">${l}${cnt(k)?` <span>${cnt(k)}</span>`:''}</button>`).join('')}</div>`;
+  h+=`<div class="seg3 grp">${[['post','Final'],['in','Live'],['pre','Upcoming']].map(([k,l])=>`<button data-gs="${k}" class="${seg===k?'on':''}">${l}</button>`).join('')}</div>`;
   const list=S.games.filter(g=>g.state===seg).sort((a,b)=>seg==='post'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
   const days={}; list.forEach(g=>{ const k=new Date(g.date).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}); (days[k]=days[k]||[]).push(g); });
   h+=Object.keys(days).length?Object.entries(days).map(([d,gs])=>`<section class="gl"><h3 class="gdh">${esc(d)}</h3>${gs.map(gameRow).join('')}</section>`).join(''):`<div class="mod gl"><div class="empty">${S.games.length?{in:'No games are currently live.',pre:'No upcoming games left this week.',post:'No games have finished yet this week.'}[seg]:'Loading this week’s games…'}</div></div>`;

@@ -94,4 +94,4 @@ Public ESPN leagues work alongside Sleeper (verified from his iPhone with league
 - Game sheet tabs: no red live dots on Summary or Plays (removed Dec 6 2026; the sheet already shows the game is live). The play count badge on Plays still shows for finished games.
 - No red live/unread dots anywhere on the main screens (Dec 6 2026): removed from the clock on live game rows, from the top-right menu pill, and the unread count next to Plays in the menu. The white possession dot beside a team name stays.
 - Plays tab: the "My players" filter button only appears once fantasy teams are loaded (at least one of the user's starters known); otherwise it is hidden, not disabled (Dec 6 2026).
-- Games tab Final / Live / Upcoming counts sit in small round badges: solid white on the selected tab, faint on the others (Dec 6 2026; chosen over count-above-label, selected-only, none, superscript).
+- Games tab Final / Live / Upcoming tabs show words only, no counts (Dec 6 2026; he tried count badges first and then chose no counts).
