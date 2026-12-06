@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-200935'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-201200'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -2326,7 +2326,7 @@ function gamePage(g,active){
       mods+=`<section class="mod gm2"><div class="mt2">${g.sit.rz?'<span class="tag RZ">Red zone</span>':''}${g.sit.down?`<b>${esc(g.sit.down)}</b>${g.sit.pos?' at '+esc(g.sit.pos):''}`:'In progress'}</div>${g.sit.last?`<p class="lp2">${esc(g.sit.last)}</p>`:''}${wp!=null?`<div class="wp2"><div class="wpl2"><span>${A.abbr} <b>${Math.round((1-wp)*100)}%</b></span><span>Win probability</span><span><b>${Math.round(wp*100)}%</b> ${H.abbr}</span></div><div class="wpb2"><i style="width:${((1-wp)*100).toFixed(1)}%;background:${tc(A)}"></i><i style="flex:1;background:${tc(H)}"></i></div></div>`:''}</section>`; }
     if(pre&&(g.odds||g.ou)) mods+=`<section class="mod gm2"><div class="mh2">Betting odds</div><div class="odds"><div><small>Spread</small><b>${esc(g.odds||'—')}</b></div><div><small>Total</small><b>${g.ou!=null?'O/U '+esc(g.ou):'—'}</b></div></div></section>`;
     const smx=S.summaries[g.id], nInj=teamInj(g).reduce((a,x)=>a+x.list.length,0), nPlays=smx?.plays?.length||0;
-    const meta={summary:live?'<i class="tdot"></i>':'',box:'',plays:live?'<i class="tdot"></i>':nPlays?`<em>${nPlays}</em>`:'',inj:''};
+    const meta={summary:'',box:'',plays:!live&&nPlays?`<em>${nPlays}</em>`:'',inj:''};
     mods+=`<div class="subt grp">${[['summary','Summary'],['box','Box score'],['plays','Plays'],['inj','Injuries']].map(([k,l])=>`<button data-t="${k}" class="${S.detailTab===k?'on':''}">${l}${meta[k]}</button>`).join('')}</div><section class="mod gd">${detailBody(g)}</section>`;
   } else mods=`<section class="mod gd">${skel(3)}</section><section class="mod gd">${skel(4)}</section>`;
   return `<section class="gp sp-page ${active?'act':''} ${compact?'compact':''}" data-gid="${g.id}" style="--ta:${tc(A)};--th:${tc(H)};--pk:${pk}">
