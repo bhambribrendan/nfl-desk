@@ -1105,7 +1105,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-162629'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-163324'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1121,7 +1121,7 @@ const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const S = {
   view:'games', games:[], summaries:{}, plays:[], seen:new Set(), filters:new Set(),
   openGame:null, detailTab:'summary',
-  sleeper:{user:null,username:localStorage.getItem('slp_user')||'brendanbhambri',leagues:[],league:null,data:{},stats:null,proj:null,players:{},week:null,season:null},
+  sleeper:{user:null,username:localStorage.getItem('slp_user')??(localStorage.getItem('ui')?'brendanbhambri':''),leagues:[],league:null,data:{},stats:null,proj:null,players:{},week:null,season:null},
   lbPos:'ALL', lbSel:new Set(), lbSort:'pts_ppr', lbQ:'', showBench:false, timer:null, busy:false, err:null, lastOk:null
 };
 
@@ -1259,8 +1259,8 @@ async function loadEspnLeagues(){ const sl=S.sleeper; sl.espnErr=sl.espnErr||{};
   for(const k of Object.keys(sl.data)) if(k.startsWith('espn:')&&!cfgs.some(c=>'espn:'+c.id===k)) delete sl.data[k];
   sl.leagues=(sl.leagues||[]).filter(l=>!l.espn).concat(cfgs.map(c=>sl.data['espn:'+c.id]?.league).filter(Boolean));
 }
-function espnSettingsHTML(){ const sl=S.sleeper, cfgs=espnCfg();
-  return `<div class="sect">ESPN leagues</div>`+cfgs.map(c=>{ const d=sl.data['espn:'+c.id], err=sl.espnErr?.[c.id];
+function espnSettingsHTML(bare){ const sl=S.sleeper, cfgs=espnCfg();
+  return (bare?'':`<div class="sect">ESPN leagues</div>`)+cfgs.map(c=>{ const d=sl.data['espn:'+c.id], err=sl.espnErr?.[c.id];
     return `<div class="setting slp"><label>${esc(d?.league?.name||'ESPN league '+c.id)}</label>${err?`<div class="eerr">${esc(err)}</div>`:''}<div class="slpr">${d?`<select data-et="${esc(c.id)}"><option value="">Which team is yours?</option>${d.espnTeams.map(t=>`<option value="${t.id}" ${String(t.id)===String(c.teamId)?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`:'<span class="eld">'+(err?'':'Loading…')+'</span>'}<button class="tbtn" data-er="${esc(c.id)}">Remove</button></div></div>`; }).join('')
    +`<div class="setting slp"><label for="espnid">Add a public ESPN league</label><div class="slpr"><input id="espnid" value="${esc(S.espnDraft||'')}" inputmode="numeric" placeholder="League ID" enterkeyhint="go" autocomplete="off"><button class="tbtn" id="espngo">Add</button></div></div>`; }
 async function espnReload(){ try{ await loadSleeper(false); }catch(e){} render(); }
@@ -1274,8 +1274,11 @@ async function loadSleeper(full){
   const sl=S.sleeper;
   if(full||!sl.user){
     const st=await getJSON(`${SLP}/state/nfl`); sl.week=st.week; sl.season=st.season;
-    sl.user=await getJSON(`${SLP}/user/${encodeURIComponent(sl.username)}`);
-    sl.leagues=await getJSON(`${SLP}/user/${sl.user.user_id}/leagues/nfl/${sl.season}`);
+    // no Sleeper username (ESPN-only, or nothing set up yet): a local stand-in user keeps "my team" checks working
+    let u=null; sl.userErr='';
+    if(sl.username){ try{ u=await getJSON(`${SLP}/user/${encodeURIComponent(sl.username)}`); }catch(e){} if(!u?.user_id){ u=null; sl.userErr='No Sleeper user with that name.'; } }
+    sl.leagues=u?(await getJSON(`${SLP}/user/${u.user_id}/leagues/nfl/${sl.season}`)||[]):[];
+    sl.user=u||{user_id:'local-me',local:1};
     if(!sl.league && sl.leagues.length) sl.league=localStorage.getItem('slp_league')||sl.leagues[0].league_id;
     if(!sl.leagues.find(l=>l.league_id===sl.league)&&!String(sl.league).startsWith('espn:')) sl.league=sl.leagues[0]?.league_id;
   }
@@ -1677,17 +1680,21 @@ function involved(text){ // flag my / opponent players named in the play text (i
 /* ---------------- render: fantasy ---------------- */
 function renderFantasy(){
   const sl=S.sleeper; let h='';
-  h+=`<div class="setting slp"><label for="slpuser">Sleeper username</label><div class="slpr"><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text" autocomplete="off"><button class="tbtn" id="slpgo">Load</button></div></div>`;
-  if(!sl.user){ h+='<div class="empty">Enter a Sleeper username to load leagues.</div>'; put($('#v-fantasy'),h); wireFantasy(); return; }
-  const setting=h; h='';
-  h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)}</button>`).join('')}</div>`;
+  h+=`<div class="setting slp"><label for="slpuser">Sleeper username</label><div class="slpr"><input id="slpuser" value="${esc(sl.draftUser??sl.username)}" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text" autocomplete="off" placeholder="Username"><button class="tbtn" id="slpgo">Load</button></div></div>`;
+  if(sl.userErr) h=h.replace('<div class="slpr">',`<div class="eerr">${esc(sl.userErr)}</div><div class="slpr">`);
+  const setting=h, none=!sl.leagues.length&&!espnCfg().length; h='';
+  if(!sl.user&&!none){ put($('#v-fantasy'),'<div class="empty">Loading…</div>'+setting); wireFantasy(); return; }
+  // nothing set up: ask for Sleeper, ESPN, or both, right at the top
+  if(none) h+=`<div class="sect">Add your leagues</div>`+setting+espnSettingsHTML(true);
+  else h+=`<div class="sect">My matchups <span>Week ${sl.week}</span></div><div class="lgtabs">${sl.leagues.map(l=>`<button data-l="${l.league_id}" class="${l.league_id===sl.league?'on':''}">${esc(l.name)}</button>`).join('')}</div>`;
   const d=sl.data[sl.league];
-  if(d){
+  if(d&&!none){
     const my=d.rosters.find(r=>r.owner_id===sl.user.user_id||(r.co_owners||[]).includes(sl.user.user_id));
     const mm=my&&d.matchups.find(m=>m.roster_id===my.roster_id);
     const om=mm&&d.matchups.find(m=>m.matchup_id===mm.matchup_id&&m.roster_id!==my.roster_id);
     const or=om&&d.rosters.find(r=>r.roster_id===om.roster_id);
     if(my&&mm) h+=or?h2h(d,my,mm,or,om):`<div class="side"><div class="empty">Bye week</div></div>`;
+    else if(d.league.espn&&d.teamId==null) h+=`<div class="setting slp"><div class="slpr"><select data-et="${esc(String(sl.league).slice(5))}"><option value="">Which team is yours?</option>${d.espnTeams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div></div>`;
     else h+='<div class="empty">No matchup found for you in this league this week.</div>';
     h+=injuryNews();
     // all matchups
@@ -1702,7 +1709,7 @@ function renderFantasy(){
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
   h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=ownKind(r.id);return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
-  h+=`<div class="sect">Sleeper account</div>`+setting+espnSettingsHTML();
+  if(!none) h+=`<div class="sect">Sleeper account</div>`+setting+espnSettingsHTML();
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
 function injuryNews(){
