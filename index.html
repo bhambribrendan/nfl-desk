@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-201636'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-201945'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1732,8 +1732,8 @@ S.pmode=localStorage.getItem('pmode2')||'all'; S.pmine=false;
 function renderPlays(){
   const topsEl=document.querySelector('.tops'); const topsY=topsEl?topsEl.scrollTop:0;
   const on=t=>S.filters.has(t)?'on':'';
-  const myCnt=S.sleeper.mine?Object.keys(S.sleeper.mine).length:0;
-  let h=`<div class="filt pmode"><span class="grp"><button data-pm="all" class="${S.pmode==='all'?'on':''}">All plays</button><button data-pm="big" class="${S.pmode==='big'?'on':''}">Big plays</button></span><button data-pmine="1" class="${S.pmine?'on':''}" ${myCnt?'':'disabled'}>★ My players</button></div>`;
+  const myCnt=S.sleeper.mine?Object.keys(S.sleeper.mine).length:0; if(!myCnt) S.pmine=false;
+  let h=`<div class="filt pmode"><span class="grp"><button data-pm="all" class="${S.pmode==='all'?'on':''}">All plays</button><button data-pm="big" class="${S.pmode==='big'?'on':''}">Big plays</button></span>${myCnt?`<button data-pmine="1" class="${S.pmine?'on':''}">★ My players</button>`:''}</div>`;
   if(S.pmode==='all'){ renderAllPlaysInto(h,topsY); return; }
   h+=`<div class="filt"><button data-fall="1" class="${S.filters.size?'':'on'}">All</button>${['TD','FG','TO','BIG','INJ','RZ'].map(t=>`<button data-f="${t}" class="${on(t)}">${TAGN[t]}</button>`).join('')}<span class="note" style="margin:0 0 0 8px">Newest first, across all games. Pick one or more types to narrow the feed; All shows everything.</span></div>`;
   if(!S.filters.size||S.filters.has('RZ')){
