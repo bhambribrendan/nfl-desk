@@ -1128,13 +1128,18 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-192636'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-193005'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
 const GAMES_MS = 6000;    // scoreboard + changed games
 const SLEEPER_MS = 30000; // fantasy + usage + top scorers
 const SCORING = {pass_yd:.04,pass_td:4,pass_int:-1,rush_yd:.1,rush_td:6,rec:1,rec_yd:.1,rec_td:6,fum_lost:-2,ret_td:6,fg:3,xp:1};
+// app-wide scoring format for player points outside a matchup: the format most of the user's leagues use; PPR with no leagues or on a tie
+const FMTS={ppr:{k:'pts_ppr',rec:1,l:'PPR',rk:'ppr'},half:{k:'pts_half_ppr',rec:.5,l:'½ PPR',rk:'half_ppr'},std:{k:'pts_std',rec:0,l:'Std',rk:'std'}};
+function fmtNow(){ const c={ppr:0,half:0,std:0}; for(const l of S.sleeper?.leagues||[]){ const r=+(l.scoring_settings?.rec??1); c[r>=1?'ppr':r>0?'half':'std']++; }
+  const top=Math.max(c.ppr,c.half,c.std), w=Object.keys(c).filter(k=>c[k]===top), f=FMTS[top&&w.length===1?w[0]:'ppr']; SCORING.rec=f.rec; return f; }
+const fk=()=>fmtNow().k;
 const TEAMMAP = {WAS:'WSH'};           // Sleeper -> ESPN
 const $ = s=>document.querySelector(s);
 // Patch a container's children in place (keeps scroll, focus, running transitions); falls back to innerHTML.
@@ -1273,7 +1278,7 @@ async function loadEspnLeague(cfg){
     const used={}; const starters=slots.map(q=>(bySlot[q]||[])[used[q]=(used[q]??-1)+1]||'0');
     rosters.push({roster_id:t.id,owner_id:uid,players,starters:starters.filter(x=>x!=='0'),reserve,settings:{wins:t.record?.overall?.wins??0,losses:t.record?.overall?.losses??0}});
     if(sb) matchups.push({roster_id:t.id,matchup_id:sb.mid,points:+(sb.side.totalPointsLive??sb.side.totalPoints??0)||0,starters,players,players_points:pts}); }
-  const league={league_id:key,name:j.settings?.name||'ESPN league '+cfg.id,espn:true,roster_positions:slots.map(q=>ESLOT[q]).concat(['BN']),scoring_settings:{rec:1},projOv};
+  const league={league_id:key,name:j.settings?.name||'ESPN league '+cfg.id,espn:true,roster_positions:slots.map(q=>ESLOT[q]).concat(['BN']),scoring_settings:{rec:+((j.settings?.scoringSettings?.scoringItems||[]).find(x=>x.statId===53)?.points??1)},projOv};
   // no rosters in the slim response? ask for the full roster view next time
   return sl.data[key]={league,rosters,users,matchups,espnTeams:teams,teamId:cfg.teamId,at:any||old?.needRoster?Date.now():0,needRoster:old?.needRoster||!any};
 }
@@ -1349,7 +1354,7 @@ function buildMine(){ // playerId -> {leagues:[name], pts}
   sl.mine=mine; sl.opp=opp;
   // by ESPN team -> list of my starters, for game cards
   sl.byTeam={};
-  const add=(map,id,kind)=>{ const p=sl.players[id]; if(!p||!p.team) return; const t=TEAMMAP[p.team]||p.team; (sl.byTeam[t]=sl.byTeam[t]||[]).push({id,kind,name:p.name,pos:p.pos,pts:sl.statsById?.[id]?.stats?.pts_ppr}); };
+  const add=(map,id,kind)=>{ const p=sl.players[id]; if(!p||!p.team) return; const t=TEAMMAP[p.team]||p.team; (sl.byTeam[t]=sl.byTeam[t]||[]).push({id,kind,name:p.name,pos:p.pos,pts:sl.statsById?.[id]?.stats?.[fk()]}); };
   Object.keys(mine).forEach(id=>add(mine,id,'me')); Object.keys(opp).forEach(id=>{ if(!mine[id]) add(opp,id,'opp'); });
 }
 
@@ -1421,7 +1426,7 @@ function gameWhen(team){ // descriptive game status for one team: "Tomorrow at 1
   if(g.state==='post') return {txt:`Final · ${t.score>o.score?'W':t.score<o.score?'L':'T'} ${t.score}–${o.score} ${vs}`};
   return {txt:`${dayWord(g.date)} at ${new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} ${vs}`}; }
 function gameStatusFor(team){ const x=teamOf(TEAMMAP[team]||team); if(!x) return {txt:'—',live:false,done:false}; const g=x.g; if(g.state==='in') return {txt:g.detail,live:true,done:false}; if(g.state==='post') return {txt:'Final',live:false,done:true}; return {txt:new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),live:false,done:false}; }
-function fpts(cat,st){ // ESPN box score row -> PPR points
+function fpts(cat,st){ // ESPN box score row -> fantasy points (reception value follows fmtNow)
   const n=i=>parseFloat(st[i])||0, frac=i=>String(st[i]||'0/0').split('/').map(Number);
   switch(cat){
     case 'passing': return n(1)*SCORING.pass_yd+n(3)*SCORING.pass_td+n(4)*SCORING.pass_int;
@@ -1575,7 +1580,7 @@ function keepScroll(fn){ // re-render without jumping: remember window + inner p
 }
 function typing(){ const ae=document.activeElement; return !!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.type!=='checkbox'&&ae.closest('.view,.dr,.mbox')); }
 document.addEventListener('focusout',()=>{ if(S.renderPending) setTimeout(()=>{ if(!typing()&&S.renderPending){ S.renderPending=false; render(); } },150); });
-function render(){
+function render(){ fmtNow();
   if(typing()){ S.renderPending=true; return; }   // don't wipe a field the user is typing in; catch up on blur
   S.renderPending=false;
   saveUI();
@@ -1735,7 +1740,7 @@ function playFantasy(p){ // -> [{id,pts}] for the ball carrier / passer / receiv
   let t=afterReview(p.full||p.text||''); if(/no play/i.test(t)) return [];
   t=t.replace(/\([^()]*\)/g,' ').replace(/\[[^\]]*\]/g,' ').replace(/\s*PENALTY.*$/,'').replace(/\s+/g,' ');
   const g=p.g, off=p.team, def=off===g.home.abbr?g.away.abbr:off===g.away.abbr?g.home.abbr:null, offT=off?[off]:[g.home.abbr,g.away.abbr];
-  const rec=S.topKey==='pts_half_ppr'?.5:S.topKey==='pts_std'?0:1;
+  const rec=fmtNow().rec;
   const m=(re)=>t.match(new RegExp(re));
   const yds=(seg)=>{ const y=String(seg).match(/for (-?\d+) yards?/); return y?+y[1]:/for no gain/.test(seg)?0:null; };
   const out=[]; const add=(tok,pos,pts)=>{ const id=resolveNm(tok,offT,pos); if(id) out.push({id,pts:Math.round(pts*100)/100}); };
@@ -1810,8 +1815,8 @@ function renderFantasy(){
   // leaderboard
   h+=`<div class="sect lbh">Top scorers this week</div>
   <div class="lb-ctl"><div class="lbpos">${['FLEX','QB','RB','WR','TE','K','DEF'].map(p=>`<button class="tbtn ghost ${S.lbSel.has(p)?'on':''}" data-p="${p}">${p}</button>`).join('')}</div><input id="lbq" placeholder="Search player or team" value="${esc(S.lbQ)}"></div>`;
-  const cols=[['pts_ppr','PPR'],['proj','Proj'],['snap','Snap%'],['rec_tgt','Tgt'],['rec_rz_tgt','RZ tgt'],['rush_att','Car'],['rush_rec_yd','Ru+Re yd'],['anytime_tds','TD']];
-  const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st.pts_ppr||0,proj:sl.projById?.[r.player_id]?.stats?.pts_ppr,snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
+  const cols=[['pts_ppr',fmtNow().l],['proj','Proj'],['snap','Snap%'],['rec_tgt','Tgt'],['rec_rz_tgt','RZ tgt'],['rush_att','Car'],['rush_rec_yd','Ru+Re yd'],['anytime_tds','TD']];
+  const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st[fk()]||0,proj:sl.projById?.[r.player_id]?.stats?.[fk()],snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
   h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=ownKind(r.id);return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
@@ -1932,7 +1937,7 @@ function todayHTML(id){
   const tdw=v=>v?` and ${v===1?'a touchdown':numw(v)+' touchdowns'}`:'';
   const rush=n('rush_att')?`${pl(n('rush_att'),'carry','carries')} for ${pl(n('rush_yd'),'yard')}${tdw(n('rush_td'))}`:'';
   const rec=n('rec')||n('rec_tgt')?`${pl(n('rec'),'catch','catches')} for ${pl(n('rec_yd'),'yard')}${tdw(n('rec_td'))}${n('rec_tgt')>n('rec')?` on ${pl(n('rec_tgt'),'target')}`:''}`:'';
-  const L=lastNm(p.name), pts=n('pts_ppr'), pr=sl.projById?.[id]?.stats?.pts_ppr, played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
+  const L=lastNm(p.name), pts=n(fk()), pr=sl.projById?.[id]?.stats?.[fk()], played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
   const tds=n('rush_td')+n('rec_td'), yds=n('rush_yd')+n('rec_yd'), both=(a,b)=>a&&b?`${a}, plus ${b}`:a||b;
   let s1='';
   if(p.pos==='QB'){ const att=n('pass_att'), ypa=att?n('pass_yd')/att:0, to=n('pass_int')+n('fum_lost');
@@ -2029,7 +2034,7 @@ function profileHTML(id){
   <div class="phd" style="--tc:${(x=>x?tc(x.t):'#3a3f55')(teamOf(TEAMMAP[team]||team))}"><img class="big" src="https://sleepercdn.com/content/nfl/players/${id}.jpg" alt="" onerror="this.src='${thumb(id,pos)}'"><img class="tlg" src="${teamLogo(team)}" alt="" ${IMGERR}>
     <div class="pinfo"><div class="pname">${esc(p.first_name)} ${esc(p.last_name)} ${inj}</div><div class="psub">${pos} · ${team}${p.number?' · #'+p.number:''}${(d=>d?' · <span class="'+(d.live?'lv':'')+'">'+esc(d.txt)+'</span>':'')(gameWhen(team))}</div>
       <div class="pmeta"><div><b>${p.age??'—'}</b><small>Age</small></div><div><b>${hgt}</b><small>Height</small></div><div><b>${p.weight||'—'}</b><small>lbs</small></div><div><b>${p.years_exp??'—'}</b><small>Exp</small></div><div><b>${esc(p.college||'—')}</b><small>College</small></div></div>
-      <div class="prank"><div><b>${ss.pos_rank_ppr?'#'+ss.pos_rank_ppr:'—'}</b><small>${pos} rank · PPR</small></div><div><b>${ss.rank_ppr?'#'+ss.rank_ppr:'—'}</b><small>overall</small></div><div><b>${(ss.pts_ppr||0).toFixed(1)}</b><small>PPR pts</small></div><div><b>${ss.gp?((ss.pts_ppr||0)/ss.gp).toFixed(1):'—'}</b><small>per game</small></div><div class="bd">${badges}</div></div>
+      <div class="prank"><div><b>${ss['pos_rank_'+fmtNow().rk]?'#'+ss['pos_rank_'+fmtNow().rk]:'—'}</b><small>${pos} rank · ${fmtNow().l}</small></div><div><b>${ss['rank_'+fmtNow().rk]?'#'+ss['rank_'+fmtNow().rk]:'—'}</b><small>overall</small></div><div><b>${(ss[fk()]||0).toFixed(1)}</b><small>${fmtNow().l} pts</small></div><div><b>${ss.gp?((ss[fk()]||0)/ss.gp).toFixed(1):'—'}</b><small>per game</small></div><div class="bd">${badges}</div></div>
       ${p.injury_notes?`<div class="pnote">${esc(p.injury_notes)}</div>`:''}
     </div></div>
   ${todayHTML(id)}${newsHTML(id)}
@@ -2037,7 +2042,7 @@ function profileHTML(id){
   <div style="overflow:auto"><table class="glog"><thead><tr class="grp1"><th></th><th></th><th colspan="3">Fantasy</th>${groups.map(g=>`<th colspan="${g.n}">${g.name}</th>`).join('')}</tr><tr><th>Wk</th><th>Opp</th><th>Proj</th><th>FPTS</th><th>Snap%</th>${cols.map(c=>`<th>${c[2]}</th>`).join('')}</tr></thead><tbody>
   ${wkRows.map(r=>{ const st=r.st?.stats, pr=r.pr; const bye=!pr&&!st; const opp=pr?(pr.is_away_team?'@':'')+pr.opponent:(st&&r.st.opponent?r.st.opponent:'');
     const live=season===sl.season&&r.w===sl.week&&pr&&pr.team&&gameStatusFor(pr.team).live;
-    return `<tr class="${bye?'bye':''} ${st?'played':''} ${live?'live':''}"><td>${r.w}</td><td>${bye?'DNP':esc(opp)}</td><td class="mu">${pr?fmt(pr.stats?.pts_ppr):'–'}</td><td class="fp">${st?fmt(st.pts_ppr):'–'}</td><td>${snap(st)}</td>${cols.map(c=>`<td>${st?fmt(st[c[1]]):'–'}</td>`).join('')}</tr>`; }).join('')}
+    return `<tr class="${bye?'bye':''} ${st?'played':''} ${live?'live':''}"><td>${r.w}</td><td>${bye?'DNP':esc(opp)}</td><td class="mu">${pr?fmt(pr.stats?.[fk()]):'–'}</td><td class="fp">${st?fmt(st[fk()]):'–'}</td><td>${snap(st)}</td>${cols.map(c=>`<td>${st?fmt(st[c[1]]):'–'}</td>`).join('')}</tr>`; }).join('')}
   </tbody></table></div>
   </div>`;
   return h;
@@ -2171,9 +2176,9 @@ function preBody(g){ // before kickoff every tab still has something real to sho
   const when=`${dayWord(g.date)} at ${new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
   if(S.detailTab==='box'){ // projected fantasy points from Sleeper, one team at a time
     let h=`<div class="bxpick grp">${[['away',g.away],['home',g.home]].map(([k,t])=>`<button data-bx="${k}" class="${(S.bxSide||'away')===k?'on':''}"><img src="${t.logo||''}" alt="" ${IMGERR}>${esc(t.name)}</button>`).join('')}</div>`;
-    for(const t of [S.bxSide==='home'?g.home:g.away]){ const rows=(S.sleeper.proj||[]).filter(r=>(TEAMMAP[r.team]||r.team)===t.abbr&&['QB','RB','WR','TE','K'].includes(r.player?.position)&&(r.stats?.pts_ppr||0)>=1).sort((a,b)=>b.stats.pts_ppr-a.stats.pts_ppr).slice(0,12);
+    for(const t of [S.bxSide==='home'?g.home:g.away]){ const rows=(S.sleeper.proj||[]).filter(r=>(TEAMMAP[r.team]||r.team)===t.abbr&&['QB','RB','WR','TE','K'].includes(r.player?.position)&&(r.stats?.[fk()]||0)>=1).sort((a,b)=>b.stats[fk()]-a.stats[fk()]).slice(0,12);
       if(!rows.length) continue;
-      h+=`<table class="bx"><thead><tr><th>Player</th><th>Proj</th></tr></thead><tbody>${rows.map(r=>{const id=r.player_id,k=ownKind(id);return `<tr data-prof="${id}"><td><span class="ph"><img class="${oImg(k)}" src="${thumb(id,r.player.position)}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(pname(id))} <span style="color:var(--mute);font-weight:400">${r.player.position}</span></span></span></td><td class="fp num">${r.stats.pts_ppr.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
+      h+=`<table class="bx"><thead><tr><th>Player</th><th>Proj</th></tr></thead><tbody>${rows.map(r=>{const id=r.player_id,k=ownKind(id);return `<tr data-prof="${id}"><td><span class="ph"><img class="${oImg(k)}" src="${thumb(id,r.player.position)}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(pname(id))} <span style="color:var(--mute);font-weight:400">${r.player.position}</span></span></span></td><td class="fp num">${r.stats[fk()].toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
     return h.includes('<table')?h:h+'<div class="empty">Projections load with your Sleeper leagues.</div>'; }
   if(S.detailTab==='plays') return `<div class="kick"><b>No plays yet</b><span>Kickoff ${esc(when)} · ${kickIn(g)}</span></div>`;
   if(S.detailTab==='inj'){ const ti=teamInj(g); return ti.map(({t,list})=>`<div class="h">${esc(t.full||t.name)}</div>`+(list.length?list.map(r=>{const id=idByName(r.name),k=ownKind(id);return `<div class="dv" data-prof="${id||''}"><span><b class="${oNm(k)}">${esc(r.name)}</b> <small>${esc(r.pos||'')}${r.type?' · '+esc(r.type):''}</small></span><span class="res">${esc(r.status)}</span></div>`}).join(''):'<div class="note">No one on the injury report.</div>')).join(''); }
@@ -2191,8 +2196,8 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
     const all=boxPlayers(sm);
     // add fantasy-relevant players who haven't recorded a stat yet (from Sleeper's projection list)
     const have=new Set(all.map(r=>normName(r.name)));
-    for(const r of (S.sleeper.proj||[])){ const t=TEAMMAP[r.team]||r.team; if(t!==g.home.abbr&&t!==g.away.abbr) continue; const pos=r.player?.position; if(!['QB','RB','WR','TE','K'].includes(pos)) continue; const nm=pname(r.player_id); if(have.has(normName(nm))) continue; if((r.stats?.pts_ppr||0)<1) continue; have.add(normName(nm)); all.push({id:'s'+r.player_id,sid:r.player_id,name:nm,team:t,pos,pts:0,line:[],proj:r.stats.pts_ppr}); }
-    for(const r of all){ if(r.proj==null){ const pid=idByName(r.name); r.proj=S.sleeper.projById?.[pid]?.stats?.pts_ppr; } }
+    for(const r of (S.sleeper.proj||[])){ const t=TEAMMAP[r.team]||r.team; if(t!==g.home.abbr&&t!==g.away.abbr) continue; const pos=r.player?.position; if(!['QB','RB','WR','TE','K'].includes(pos)) continue; const nm=pname(r.player_id); if(have.has(normName(nm))) continue; if((r.stats?.[fk()]||0)<1) continue; have.add(normName(nm)); all.push({id:'s'+r.player_id,sid:r.player_id,name:nm,team:t,pos,pts:0,line:[],proj:r.stats[fk()]}); }
+    for(const r of all){ if(r.proj==null){ const pid=idByName(r.name); r.proj=S.sleeper.projById?.[pid]?.stats?.[fk()]; } }
     all.sort((a,b)=>b.pts-a.pts||(b.proj||0)-(a.proj||0));
     h+=``;
     h+=`<div class="bxpick grp">${[['away',g.away],['home',g.home]].map(([k,t])=>`<button data-bx="${k}" class="${(S.bxSide||'away')===k?'on':''}"><img src="${t.logo||''}" alt="" ${IMGERR}>${esc(t.name)}</button>`).join('')}</div>`;
