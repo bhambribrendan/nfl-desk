@@ -1099,7 +1099,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-042215'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-152500'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -2058,6 +2058,41 @@ setTimeout(()=>{ fetch(location.pathname,{cache:'reload'}).catch(()=>{}); },3000
 if(/[?&]v=/.test(location.search)){ try{ const u=new URLSearchParams(location.search); u.delete('v'); history.replaceState(null,'',location.pathname+(u.toString()?'?'+u:'')+location.hash); }catch(e){} } // keep the address clean for bookmarking
 
 
+
+/* ---- hidden feasibility test for ESPN fantasy leagues: open with ?espntest or ?espntest=<league id> ---- */
+(function espnTest(){
+  const q=new URLSearchParams(location.search); if(!q.has('espntest')) return;
+  const box=document.createElement('div'); box.id='espntest';
+  box.style.cssText='position:fixed;inset:12px;z-index:99;overflow:auto;background:#0b0f1c;color:#fff;border-radius:18px;padding:16px;font:13px/1.4 -apple-system,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.2)';
+  const yr=new Date().getMonth()<2?new Date().getFullYear()-1:new Date().getFullYear();
+  box.innerHTML=`<b style="font-size:17px">ESPN league test</b><div style="color:#aaa;margin:4px 0 10px">Type an ESPN league ID (the number after leagueId= in the league's web address), tap Test, then screenshot the results.</div>
+   <div style="display:flex;gap:8px;margin-bottom:6px"><input id="et-id" inputmode="numeric" placeholder="League ID" value="${esc(q.get('espntest')||'')}" style="flex:1;min-width:0;height:44px;border:0;border-radius:10px;padding:0 12px;background:#222838;color:#fff;font-size:16px"><input id="et-yr" inputmode="numeric" value="${yr}" style="width:84px;height:44px;border:0;border-radius:10px;padding:0 12px;background:#222838;color:#fff;font-size:16px"><button id="et-go" style="height:44px;padding:0 18px;border:0;border-radius:10px;background:#3a4258;color:#fff;font-weight:600;font-size:15px">Test</button></div>
+   <button id="et-x" style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:#333;color:#fff;font-size:18px">×</button><div id="et-out"></div>`;
+  document.body.appendChild(box);
+  box.querySelector('#et-x').onclick=()=>box.remove();
+  const out=box.querySelector('#et-out');
+  const run=async()=>{ const id=box.querySelector('#et-id').value.trim(), y=box.querySelector('#et-yr').value.trim(); out.innerHTML='';
+    const views='?view=mTeam&view=mMatchup&view=mRoster&view=mSettings&view=mMatchupScore';
+    const tests=[['Can this page read ESPN fantasy at all? (no league)',`https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${y}?view=kona_game_state`]];
+    if(id){ tests.push(['League (current host)',`https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${y}/segments/0/leagues/${id}${views}`]);
+            tests.push(['League (older host)',`https://fantasy.espn.com/apis/v3/games/ffl/seasons/${y}/segments/0/leagues/${id}${views}`]); }
+    for(const [name,url] of tests){ const row=document.createElement('div'); row.style.cssText='padding:10px 0;border-top:1px solid #333'; row.innerHTML=`<b>${esc(name)}</b><div style="color:#888;word-break:break-all;font-size:11px">${esc(url)}</div><div>…</div>`; out.appendChild(row); const o=row.lastChild;
+      try{ const r=await fetch(url,{cache:'no-store',credentials:'omit'}); const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch(e){}
+        let h=`<span style="color:${r.ok?'#4cde6e':'#ff6b63'}">HTTP ${r.status}</span> · ${j?'JSON':'not JSON'} · ${t.length} chars`;
+        if(j&&r.ok&&j.teams){ const tm=j.teams||[], sc=j.schedule||[], wk=j.scoringPeriodId||j.status?.currentMatchupPeriod; const cur=sc.filter(m=>m.matchupPeriodId===(j.status?.currentMatchupPeriod));
+          const nm=t=>t?(t.name||((t.location||'')+' '+(t.nickname||'')).trim()||t.abbrev):'?'; const byId=Object.fromEntries(tm.map(t=>[t.id,t]));
+          const roster=tm[0]?.roster?.entries?.length; const p0=tm[0]?.roster?.entries?.[0]?.playerPoolEntry?.player;
+          h+=`<div style="margin-top:6px">League: <b>${esc(j.settings?.name||'?')}</b> · ${tm.length} teams · week ${esc(wk)} · ${sc.length} scheduled matchups</div>`
+           +`<div style="color:#ccc">Teams: ${esc(tm.slice(0,4).map(nm).join(', '))}…</div>`
+           +(cur.length?`<div style="color:#ccc">This week: ${esc(cur.slice(0,3).map(m=>`${nm(byId[m.away?.teamId])} ${m.away?.totalPointsLive??m.away?.totalPoints??'-'} – ${m.home?.totalPointsLive??m.home?.totalPoints??'-'} ${nm(byId[m.home?.teamId])}`).join(' | '))}</div>`:'')
+           +`<div style="color:#ccc">Roster entries on first team: ${roster??'none'}${p0?` · first player: ${esc(p0.fullName)} (ESPN id ${p0.id}, has stats: ${!!(p0.stats&&p0.stats.length)})`:''}</div>`
+           +`<div style="color:#ccc">Scoring items: ${j.settings?.scoringSettings?.scoringItems?.length??'none'} · lineup slots: ${Object.keys(j.settings?.rosterSettings?.lineupSlotCounts||{}).length}</div>`; }
+        else if(j){ h+=`<div style="color:#ccc;margin-top:6px">${esc(JSON.stringify(j).slice(0,260))}</div>`; }
+        else h+=`<div style="color:#ccc;margin-top:6px">${esc(t.slice(0,160))}</div>`;
+        o.innerHTML=h;
+      }catch(e){ o.innerHTML=`<span style="color:#ff6b63">Blocked / failed before any answer: ${esc(e.message)}</span><div style="color:#ccc">This usually means ESPN doesn't allow web pages to read this address.</div>`; } } };
+  box.querySelector('#et-go').onclick=run; run();
+})();
 restoreUI();
 (function(){ if(!document.querySelector(`.tabs button[data-v=${S.view}]`)) S.view='games'; syncTabs(); })();
 refresh(); schedule();
