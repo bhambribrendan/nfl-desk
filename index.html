@@ -1080,6 +1080,10 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .rhl{font-weight:800;font-size:21px;line-height:1.2;letter-spacing:-.01em;color:#fff;margin-bottom:6px}
 .gd .recap{font-size:var(--t-body);margin-bottom:16px}
 .fclear{display:block;width:100%;margin:16px 0 18px;min-height:48px;color:#FF8A7A;border-radius:999px}
+.bxpick{display:flex;gap:2px;padding:3px;margin:0 0 6px;background:rgba(255,255,255,.04);border-radius:var(--r-md,12px)}
+.bxpick button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:none;border:0;border-radius:10px;font:inherit;font-weight:500;font-size:15px;color:var(--ink2)}
+.bxpick button.on{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+.bxpick img{width:24px;height:24px;object-fit:contain}
 </style>
 </head>
 <body>
@@ -1115,7 +1119,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-190359'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-190815'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1807,20 +1811,24 @@ function renderFantasy(){
 }
 function injuryNews(){
   const sl=S.sleeper, flat=S.ctx.injFlat||{}; if(!sl.mine) return '';
-  const rows=[]; const ids=[...new Set([...Object.keys(sl.mine||{}),...Object.keys(sl.opp||{})])];
-  for(const id of ids){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const r=Object.values(flat).find(x=>normName(x.name)===normName(p.name)&&x.status&&x.status!=='Active'); if(r) rows.push({id,p,r,k:ownKind(id)}); }
+  // only the selected league's matchup: my starters and my opponent's starters there
+  const lk={}, d=sl.data[sl.league]; if(d&&sl.user){ const my=d.rosters.find(r=>r.owner_id===sl.user.user_id||(r.co_owners||[]).includes(sl.user.user_id)), mm=my&&d.matchups.find(m=>m.roster_id===my.roster_id), om=mm&&d.matchups.find(m=>m.matchup_id===mm.matchup_id&&m.roster_id!==my.roster_id);
+    (om?.starters||[]).forEach(id=>{ if(id!=='0') lk[id]='opp'; }); (mm?.starters||[]).forEach(id=>{ if(id!=='0') lk[id]='me'; }); }
+  const kind=id=>lk[id]||'';
+  const rows=[]; const ids=Object.keys(lk);
+  for(const id of ids){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const r=Object.values(flat).find(x=>normName(x.name)===normName(p.name)&&x.status&&x.status!=='Active'); if(r) rows.push({id,p,r,k:kind(id)}); }
   rows.sort((a,b)=>(a.k==='me'?0:1)-(b.k==='me'?0:1));
   const ev=[];
-  for(const r of S.upd.injLog){ const id=idsByName(r.name).find(i=>ownKind(i)); if(!id) continue;
+  for(const r of S.upd.injLog){ const id=idsByName(r.name).find(i=>kind(i)); if(!id) continue;
     ev.push({t:r.t,id,txt:r.kind==='status'?`${r.from?r.from+' → ':''}${r.to}`:`${r.to}${r.type?' · '+r.type:''}${r.note?' — '+r.note:''}`}); }
   for(const g of S.games){ const sm=S.summaries[g.id]; if(!sm) continue; for(const pl of sm.plays){ const t=String(pl.text||''); const re=/([A-Z]{2,4})-([A-Z][a-z]{0,2}\.\s?[A-Z][\w'’.-]+) (was injured|has returned)/g; let m;
-    while((m=re.exec(t))){ const id=resolveNm(m[2],[m[1]],['QB','RB','WR','TE','K']); if(!id||!ownKind(id)) continue; ev.push({t:Date.parse(pl.wallclock||pl.modified||0)||0,id,txt:(m[3]==='has returned'?'Back in the game':'Injured during the play')+` · ${g.away.abbr} @ ${g.home.abbr} · ${pl.clock?.displayValue||''} ${ord(pl.period?.number)}`,g:g.id}); } } }
+    while((m=re.exec(t))){ const id=resolveNm(m[2],[m[1]],['QB','RB','WR','TE','K']); if(!id||!kind(id)) continue; ev.push({t:Date.parse(pl.wallclock||pl.modified||0)||0,id,txt:(m[3]==='has returned'?'Back in the game':'Injured during the play')+` · ${g.away.abbr} @ ${g.home.abbr} · ${pl.clock?.displayValue||''} ${ord(pl.period?.number)}`,g:g.id}); } } }
   ev.sort((a,b)=>b.t-a.t);
   const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'now':m<60?m+'m':m<1440?Math.round(m/60)+'h':new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); };
   const pic=(id,k)=>`<img class="${oImg(k)}" src="${thumb(id,sl.players[id]?.pos)}" alt="" ${IMGERR}>`;
   // one pill per player: report status (if any) + only that player's most recent update
   const latest={}; for(const x of ev) if(!latest[x.id]) latest[x.id]=x;
-  const byId={}; rows.forEach(r=>byId[r.id]=r); Object.keys(latest).forEach(id=>{ if(!byId[id]){ const p=sl.players[id]; if(p) byId[id]={id,p,r:null,k:ownKind(id)}; } });
+  const byId={}; rows.forEach(r=>byId[r.id]=r); Object.keys(latest).forEach(id=>{ if(!byId[id]){ const p=sl.players[id]; if(p) byId[id]={id,p,r:null,k:kind(id)}; } });
   const list=Object.values(byId).sort((a,b)=>(a.k==='me'?0:1)-(b.k==='me'?0:1)||(latest[b.id]?.t||0)-(latest[a.id]?.t||0));
   let h=`<div class="sect">Injury news</div><div class="inj">`;
   if(!list.length) return h+`<div class="mod"><div class="empty">Nothing on the injury report for your or your opponents' starters.</div></div></div>`;
@@ -2110,11 +2118,11 @@ function kickIn(g){ const m=Math.round((new Date(g.date)-Date.now())/60000); if(
 function teamInj(g){ const flat=S.ctx.injFlat||{}; return [g.away,g.home].map(t=>({t,list:Object.values(flat).filter(r=>r.team===t.abbr&&r.status&&r.status!=='Active')})); }
 function preBody(g){ // before kickoff every tab still has something real to show
   const when=`${dayWord(g.date)} at ${new Date(g.date).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`;
-  if(S.detailTab==='box'){ // projected fantasy points from Sleeper, both teams
-    let h='';
-    for(const t of [g.away,g.home]){ const rows=(S.sleeper.proj||[]).filter(r=>(TEAMMAP[r.team]||r.team)===t.abbr&&['QB','RB','WR','TE','K'].includes(r.player?.position)&&(r.stats?.pts_ppr||0)>=1).sort((a,b)=>b.stats.pts_ppr-a.stats.pts_ppr).slice(0,12);
+  if(S.detailTab==='box'){ // projected fantasy points from Sleeper, one team at a time
+    let h=`<div class="bxpick grp">${[['away',g.away],['home',g.home]].map(([k,t])=>`<button data-bx="${k}" class="${(S.bxSide||'away')===k?'on':''}"><img src="${t.logo||''}" alt="" ${IMGERR}>${esc(t.name)}</button>`).join('')}</div>`;
+    for(const t of [S.bxSide==='home'?g.home:g.away]){ const rows=(S.sleeper.proj||[]).filter(r=>(TEAMMAP[r.team]||r.team)===t.abbr&&['QB','RB','WR','TE','K'].includes(r.player?.position)&&(r.stats?.pts_ppr||0)>=1).sort((a,b)=>b.stats.pts_ppr-a.stats.pts_ppr).slice(0,12);
       if(!rows.length) continue;
-      h+=`<table class="bx"><caption>${esc(t.full||t.name)}</caption><thead><tr><th>Player</th><th>Proj</th></tr></thead><tbody>${rows.map(r=>{const id=r.player_id,k=ownKind(id);return `<tr data-prof="${id}"><td><span class="ph"><img class="${oImg(k)}" src="${thumb(id,r.player.position)}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(pname(id))} <span style="color:var(--mute);font-weight:400">${r.player.position}</span></span></span></td><td class="fp num">${r.stats.pts_ppr.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
+      h+=`<table class="bx"><thead><tr><th>Player</th><th>Proj</th></tr></thead><tbody>${rows.map(r=>{const id=r.player_id,k=ownKind(id);return `<tr data-prof="${id}"><td><span class="ph"><img class="${oImg(k)}" src="${thumb(id,r.player.position)}" alt="" ${IMGERR}><span class="${oNm(k)}">${esc(pname(id))} <span style="color:var(--mute);font-weight:400">${r.player.position}</span></span></span></td><td class="fp num">${r.stats.pts_ppr.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
     return h.includes('<table')?h:h+'<div class="empty">Projections load with your Sleeper leagues.</div>'; }
   if(S.detailTab==='plays') return `<div class="kick"><b>No plays yet</b><span>Kickoff ${esc(when)} · ${kickIn(g)}</span></div>`;
   if(S.detailTab==='inj'){ const ti=teamInj(g); return ti.map(({t,list})=>`<div class="h">${esc(t.full||t.name)}</div>`+(list.length?list.map(r=>{const id=idByName(r.name),k=ownKind(id);return `<div class="dv" data-prof="${id||''}"><span><b class="${oNm(k)}">${esc(r.name)}</b> <small>${esc(r.pos||'')}${r.type?' · '+esc(r.type):''}</small></span><span class="res">${esc(r.status)}</span></div>`}).join(''):'<div class="note">No one on the injury report.</div>')).join(''); }
@@ -2136,8 +2144,9 @@ function detailBody(g){ const sm=S.summaries[g.id]; let h='';
     for(const r of all){ if(r.proj==null){ const pid=idByName(r.name); r.proj=S.sleeper.projById?.[pid]?.stats?.pts_ppr; } }
     all.sort((a,b)=>b.pts-a.pts||(b.proj||0)-(a.proj||0));
     h+=``;
-    for(const t of [g.away,g.home]){ const rows=all.filter(r=>r.team===t.abbr); if(!rows.length) continue;
-      h+=`<table class="bx"><caption>${t.full}</caption><thead><tr><th>Player</th><th>Proj</th><th>FPTS</th></tr></thead><tbody>${rows.map(r=>{const pid=r.sid||idByName(r.name)||'', k=ownKind(pid);return `<tr data-prof="${pid}"><td><span class="ph"><img class="${oImg(k)}" src="${r.head||(r.sid?thumb(r.sid,r.pos):'')}" alt="" ${IMGERR}><span class="bxm"><span class="${oNm(k)}">${esc(r.name)} <span style="color:var(--mute);font-weight:400">${r.pos}</span></span><span class="bxl">${r.line.length?esc(r.line.join(' · ')):'no stats yet'}</span></span></span></td><td class="num" style="color:var(--mute)">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="fp num">${r.pts.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
+    h+=`<div class="bxpick grp">${[['away',g.away],['home',g.home]].map(([k,t])=>`<button data-bx="${k}" class="${(S.bxSide||'away')===k?'on':''}"><img src="${t.logo||''}" alt="" ${IMGERR}>${esc(t.name)}</button>`).join('')}</div>`;
+    for(const t of [S.bxSide==='home'?g.home:g.away]){ const rows=all.filter(r=>r.team===t.abbr); if(!rows.length){ h+='<div class="note">No stats yet.</div>'; continue; }
+      h+=`<table class="bx"><thead><tr><th>Player</th><th>Proj</th><th>FPTS</th></tr></thead><tbody>${rows.map(r=>{const pid=r.sid||idByName(r.name)||'', k=ownKind(pid);return `<tr data-prof="${pid}"><td><span class="ph"><img class="${oImg(k)}" src="${r.head||(r.sid?thumb(r.sid,r.pos):'')}" alt="" ${IMGERR}><span class="bxm"><span class="${oNm(k)}">${esc(r.name)} <span style="color:var(--mute);font-weight:400">${r.pos}</span></span><span class="bxl">${r.line.length?esc(r.line.join(' · ')):'no stats yet'}</span></span></span></td><td class="num" style="color:var(--mute)">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="fp num">${r.pts.toFixed(1)}</td></tr>`}).join('')}</tbody></table>`; }
   } else if(S.detailTab==='plays'){
     const pl=[...sm.plays].reverse();
     h+=``+pl.map(p=>{const tags=classifyPlay(p);return `<div class="pl ${tags.length?'big':''} ${p.scoringPlay?'score':''}"><span class="when">${p.clock?.displayValue||''} ${ord(p.period?.number)}<br>${p.driveTeam||''}</span><span>${tags.map(t=>`<span class="tag ${t}">${TAGN[t]||t}</span>`).join('')}${esc(p.text)}${(w=>w?`<span class="who">${w}</span>`:'')(playChips({g,team:p.driveTeam,full:p.text,text:p.text}))}</span></div>`}).join('');
@@ -2173,6 +2182,7 @@ function renderDetail(){
   const pager=$('#pager'); put(pager,list.map(g=>gamePage(g,g.id===S.openGame)).join(''));
   pager.style.setProperty('--shr',(2*PEEK/Math.max(1,pager.clientWidth)).toFixed(4));
   if(S.sheetJump){ S.sheetJump=false; pager.scrollLeft=idx*stride(pager); }
+  dr.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{ S.bxSide=b.dataset.bx; renderDetail(); });
   dr.querySelectorAll('.subt button').forEach(b=>b.onclick=()=>{ S.detailTab=b.dataset.t; renderDetail(); });
   dr.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeGame);
 }
