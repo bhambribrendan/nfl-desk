@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-195332'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-200935'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1504,70 +1504,162 @@ function scoreDesc(p){ // ESPN scoring text -> "a 22-yard Burrow-to-Chase touchd
   else txt=`${art} ${y}-yard ${who} run`;
   return {td,txt,who,y,fg:/field goal/.test(k)};
 }
-function storyStar(sm,fin){ const top=boxPlayers(sm)[0]; if(!top||top.pts<(fin?12:9)) return '';
+function storyStar(sm,fin){ const top=boxPlayers(sm)[0]; if(!top||top.pts<(fin?12:9)) return null;
   const r={py:0,pt:0,ry:0,rt:0,cy:0,ct:0,c:0};
   for(const t of sm.box) for(const cat of t.stats) for(const a of cat.athletes){ if(a.athlete.id!==top.id) continue; const s=a.stats;
     if(cat.name==='passing'){ r.py=+s[1]||0; r.pt=+s[3]||0; } else if(cat.name==='rushing'){ r.ry=+s[1]||0; r.rt=+s[3]||0; } else if(cat.name==='receiving'){ r.c=+s[0]||0; r.cy=+s[1]||0; r.ct=+s[3]||0; } }
   const tdw=n=>n?` and ${n===1?'a touchdown':numw(n)+' touchdowns'}`:'';
-  if(r.py>r.ry+r.cy) return `${top.name} ${fin?'threw':'has thrown'} for ${r.py} yards${tdw(r.pt)}`;
-  if(r.cy>=r.ry) return `${top.name} ${fin?'finished with':'has'} ${r.c} catch${r.c===1?'':'es'} for ${r.cy} yards${tdw(r.ct+r.rt)}`;
-  return `${top.name} ${fin?'ran':'has run'} for ${r.ry} yards${tdw(r.rt+r.ct)}`;
+  const o={name:top.name,who:lastNm(top.name),team:top.team,pass:r.py>r.ry+r.cy,yd:r.py>r.ry+r.cy?r.py:r.ry+r.cy,td:r.py>r.ry+r.cy?r.pt:r.rt+r.ct};
+  if(o.pass) o.txt=`${top.name} ${fin?'threw':'has thrown'} for ${r.py} yards${tdw(r.pt)}`;
+  else if(r.cy>=r.ry) o.txt=`${top.name} ${fin?'finished with':'has'} ${r.c} catch${r.c===1?'':'es'} for ${r.cy} yards${tdw(r.ct+r.rt)}`;
+  else o.txt=`${top.name} ${fin?'ran':'has run'} for ${r.ry} yards${tdw(r.rt+r.ct)}`;
+  return o;
 }
 function story(g,sm){
   const H=g.home,A=g.away, fin=g.state==='post', half=/half/i.test(g.detail||''), ot=g.period>4;
   let ph=0,pa=0; const ev=[];
-  for(const p of sm.scoring||[]){ const hs=+p.homeScore||0, as=+p.awayScore||0, side=hs-ph>=as-pa?H:A; ev.push({p,side,m:hs-as,pm:ph-pa,pts:Math.abs((hs-as)-(ph-pa)),d:scoreDesc(p)}); ph=hs; pa=as; }
-  const m=H.score-A.score, lead=m>0?H:m<0?A:null, trail=lead===H?A:H, mg=Math.abs(m), sgn=t=>t===H?1:-1;
-  const defOf=t=>Math.max(0,...ev.map(e=>-sgn(t)*e.m)), last=ev.at(-1);
+  for(const p of sm.scoring||[]){ const hs=+p.homeScore||0, as=+p.awayScore||0, side=hs-ph>=as-pa?H:A; ev.push({p,side,hs,as,m:hs-as,pm:ph-pa,pts:Math.abs((hs-as)-(ph-pa)),d:scoreDesc(p),q:p.period?.number||0}); ph=hs; pa=as; }
+  const m=H.score-A.score, lead=m>0?H:m<0?A:null, trail=lead===H?A:H, mg=Math.abs(m), sgn=t=>t===H?1:-1, total=H.score+A.score;
+  const last=ev.at(-1), ptsOf=(e,t)=>t===H?e.hs:e.as;
+  const defOf=t=>Math.max(0,...ev.map(e=>-sgn(t)*e.m));
+  const holeOf=t=>{ const d=defOf(t), e=ev.find(x=>-sgn(t)*x.m===d); return e?{d,them:ptsOf(e,t===H?A:H),us:ptsOf(e,t),q:e.q}:{d:0}; };
   let changes=0, pl=0; ev.forEach(e=>{ const s=Math.sign(e.m); if(s&&pl&&s!==pl) changes++; if(s) pl=s; });
+  const streak=t=>{ let r=0; for(let i=ev.length-1;i>=0&&ev[i].side===t;i--) r+=ev[i].pts; return r; };
   const goAhead=!!(last&&lead&&last.side===lead&&sgn(lead)*last.pm<=0), firstLead=goAhead&&!ev.slice(0,-1).some(e=>sgn(lead)*e.m>0);
-  let run=0; if(lead) for(let i=ev.length-1;i>=0&&ev[i].side===lead;i--) run+=ev[i].pts;
-  const late=!fin&&g.period>=4&&g.clockSec<=300;
-  const hash=[...String(g.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7), pick=a=>a[hash%a.length];
-  const when=e=>{ const q=e.p.period?.number, c=e.p.clock?.displayValue; return q>4?' in overtime':(q===4||q===2)&&c?` with ${c} left in the ${ord(q)}`:q?` in the ${ord(q)}`:''; };
-  const how=(t,tail)=>{ const tds=ev.filter(e=>e.side===t&&e.d.td), fgs=ev.filter(e=>e.side===t&&e.d.fg);
+  const tookLead=t=>[...ev].reverse().find(e=>e.side===t&&sgn(t)*e.pm<=0&&sgn(t)*e.m>0);   // the score that put t ahead for good
+  const qp=fin?4:Math.min(4,(Math.min(g.period,4)-1)+(900-(g.clockSec||0))/900), late=!fin&&g.period>=4&&g.clockSec<=300;
+  const hash=[...String(g.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7), pick=(a,k=0)=>a[(hash+k)%a.length];
+  const when=e=>{ const q=e.q, c=e.p.clock?.displayValue; return q>4?' in overtime':(q===4||q===2)&&c?` with ${c} left in the ${ord(q)}`:q?` in the ${ord(q)}`:''; };
+  const tdsOf=t=>ev.filter(e=>e.side===t&&e.d.td), fgsOf=t=>ev.filter(e=>e.side===t&&e.d.fg);
+  const multi=t=>{ const c={}; tdsOf(t).forEach(e=>{ if(e.d.who) (c[e.d.who]=c[e.d.who]||[]).push(e); }); return Object.entries(c).sort((a,b)=>b[1].length-a[1].length)[0]; };
+  const tos={}; for(const p of sm.plays||[]){ if(p.driveTeam&&classifyPlay(p).includes('TO')&&!/downs/i.test(p.type?.text||'')) tos[p.driveTeam]=(tos[p.driveTeam]||0)+1; }
+  const star=storyStar(sm,fin), starOn=t=>star&&t&&star.team===t.abbr;
+  const tally=t=>{ const a=tdsOf(t).length, b=fgsOf(t).length; return `${a?(a===1?'a touchdown':numw(a)+' touchdowns'):''}${a&&b?' and ':''}${b?(b>1?numw(b)+' field goals':'a field goal'):''}`; };
+  const how=(t,tail)=>{ const tds=tdsOf(t), fgs=fgsOf(t);
     if(!tds.length) return fgs.length?`${capw(numw(fgs.length))} field goal${fgs.length>1?'s have':' has'} the ${t.name} ${tail}.`:`The ${t.name} are ${tail}.`;
     if(tds.length===1) return `${capw(tds[0].d.txt)} has the ${t.name} ${tail}.`;
     if(tds.length===2){ const [a,b]=tds; if(a.d.who&&a.d.who===b.d.who) return `Two ${a.d.who} touchdowns have the ${t.name} ${tail}.`;
       if(a.d.y>=15&&b.d.y>=15) return `Touchdowns of ${a.d.y} and ${b.d.y} yards have the ${t.name} ${tail}.`;
       return a.d.who&&b.d.who?`Touchdowns from ${a.d.who} and ${b.d.who} have the ${t.name} ${tail}.`:`Two touchdowns have the ${t.name} ${tail}.`; }
-    const cnt={}; tds.forEach(e=>{ if(e.d.who) cnt[e.d.who]=(cnt[e.d.who]||0)+1; }); const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
-    return `The ${t.name} have scored ${numw(tds.length)} touchdowns${top&&top[1]>1?`, ${numw(top[1])} by ${top[0]}`:''}.`; };
+    const top=multi(t); return `The ${t.name} have scored ${numw(tds.length)} touchdowns${top&&top[1].length>1?`, ${numw(top[1].length)} by ${top[0]}`:''}.`; };
+  const tdList=es=>{ const ys=es.map(e=>e.d.y).filter(Boolean); return ys.length===es.length&&ys.length>1?` of ${ys.slice(0,-1).join(', ')} and ${ys.at(-1)} yards`:''; };
   let hl='', s1='', s2='';
-  const star=storyStar(sm,fin);
   if(fin){
     const W=lead, L=trail;
-    if(!W){ hl='It ends in a tie'; s1='Neither side could break it in overtime.'; }
-    else { const def=defOf(W), lateWin=goAhead&&((last.p.period?.number===4&&(+last.p.clock?.value||999)<=120)||last.p.period?.number>4);
-      const tds=ev.filter(e=>e.side===W&&e.d.td).length, fgs=ev.filter(e=>e.side===W&&e.d.fg).length;
-      const tally=`${tds?numw(tds)+' touchdown'+(tds>1?'s':''):''}${tds&&fgs?' and ':''}${fgs?(fgs>1?numw(fgs)+' field goals':'a field goal'):''}`.replace(/^one touchdown/,'a touchdown');
-      if(ot) hl=`${W.name} win it in overtime`; else if(def>=17) hl=`${W.name} storm back to win`; else if(def>=10) hl=`${W.name} come back to win`;
-      else if(lateWin) hl=`${W.name} win it late`; else if(mg>=21) hl=`${W.name} roll past the ${L.name}`; else if(mg>=14) hl=`${W.name} handle the ${L.name}`;
-      else if(!def&&mg>8) hl=`${W.name} lead start to finish`; else if(mg<=8) hl=`${W.name} hold off the ${L.name}`; else hl=`${W.name} beat the ${L.name}`;
-      if(def>=10){ const i=ev.findIndex(e=>-sgn(W)*e.m===def); let w=0,l=0; ev.slice(i+1).forEach(e=>e.side===W?w+=e.pts:l+=e.pts); s1=`Down ${def} at one point, the ${W.name} outscored the ${L.name} ${w}–${l} the rest of the way.`; }
-      else if(lateWin||ot) s1=`${capw(last.d.txt)} won it${when(last)}.`;
-      else s1=tally?`The ${W.name} scored ${tally}${def?'':' and never trailed'}.`:`The ${W.name} won ${W.score}–${L.score}.`; }
-    if(star) s2=star+'.';
+    if(!W){ hl='It ends in a tie'; s1=`Neither side could break it in overtime, and it finishes ${H.score}–${A.score}.`; }
+    else { const hole=holeOf(W), win=tookLead(W), lateWin=win&&win===last&&((win.q===4&&(+win.p.clock?.value||999)<=120)||win.q>4), lr=streak(L), mt=multi(W);
+      const wire=!hole.d&&!ev.some((e,i)=>i>0&&e.m===0), sloppy=(tos[L.abbr]||0)>=3;
+      if(ot) hl=win?.d.who?`${win.d.who} wins it in overtime`:`${W.name} win it in overtime`;
+      else if(lateWin) hl=win.d.fg&&win.d.who?`${win.d.who}'s ${win.d.y}-yarder wins it`:win.d.who?`${win.d.who} wins it late`:`${W.name} win it late`;
+      else if(hole.d>=17) hl=`${W.name} storm back from ${hole.d} down`;
+      else if(hole.d>=10) hl=`${W.name} rally from ${hole.d} down`;
+      else if(L.score===0) hl=pick([`${W.name} blank the ${L.name}`,`${W.name} pitch a shutout`]);
+      else if(mg>=28) hl=`${W.name} rout the ${L.name}`;
+      else if(mg>=21) hl=`${W.name} roll past the ${L.name}`;
+      else if(changes>=4) hl=`${W.name} survive a wild one`;
+      else if(total>=65) hl=`${W.name} win a shootout`;
+      else if(lr>=10&&mg<=8) hl=`${W.name} hold off a late ${L.name} charge`;
+      else if(sloppy) hl=`${W.name} cash in on ${L.name} mistakes`;
+      else if(mt&&mt[1].length>=3) hl=`${mt[0]} scores ${numw(mt[1].length)} times in ${W.name} win`;
+      else if(total<=23) hl=pick([`${W.name} grind out a win`,`${W.name} win a slugfest`]);
+      else if(starOn(W)&&(star.pass?star.yd>=300||star.td>=4:star.yd>=150||star.td>=3)) hl=`${star.who} carries the ${W.name} past the ${L.name}`;
+      else if(wire&&mg>=9) hl=`${W.name} lead start to finish`;
+      else if(mg>=14) hl=`${W.name} handle the ${L.name}`;
+      else if(mg<=8) hl=`${W.name} hold off the ${L.name}`;
+      else hl=`${W.name} beat the ${L.name}`;
+      if((ot||lateWin)&&changes>=3) s1=`The lead changed hands ${numw(changes)} times, the last on ${win.d.txt}${when(win)}.`;
+      else if(ot||lateWin) s1=`${capw(win.d.txt)} won it${when(win)}.`;
+      else if(hole.d>=10){ const i=ev.findIndex(e=>-sgn(W)*e.m===hole.d); let w=0,l=0; ev.slice(i+1).forEach(e=>e.side===W?w+=e.pts:l+=e.pts); s1=`Down ${hole.them}–${hole.us}${hole.q?` in the ${ord(hole.q)}`:''}, the ${W.name} outscored the ${L.name} ${w}–${l} the rest of the way.`; }
+      else if(L.score===0) s1=`The ${W.name} scored ${tally(W)||W.score+' points'} and never let the ${L.name} on the board.`;
+      else if(changes>=4&&win) s1=`The lead changed hands ${numw(changes)} times before ${win.d.txt} put the ${W.name} ahead for good${when(win)}.`;
+      else if(lr>=10&&mg<=8) s1=`The ${L.name} scored the last ${lr} points but ran out of time.`;
+      else if(sloppy) s1=`The ${L.name} turned it over ${numw(tos[L.abbr])} times, and the ${W.name} scored ${tally(W)}.`;
+      else if(total<=23) s1=`Points were scarce: the teams combined for just ${total}, and ${win?win.d.txt:'one score'} was the difference.`;
+      else s1=tally(W)?`The ${W.name} scored ${tally(W)}${hole.d?'':' and never trailed'}.`:`The ${W.name} won ${W.score}–${L.score}.`; }
+    if(star) s2=star.txt+'.';
   } else {
-    if(!ev.length){ hl=g.period>=2?'Defenses on top':'Still scoreless'; const n=(sm.drives||[]).length; s1=n>1?`No points yet through ${numw(n)} drives.`:'No points yet.'; }
-    else if(!lead){ hl=half?'Tied at the half':last.pm!==0?`${last.side.name} pull even`:`All tied at ${H.score}`;
-      s1=changes>=2?`It has gone back and forth, with ${numw(changes)} lead changes.`:`${capw(last.d.txt)} tied it${when(last)}.`; }
-    else { const tdl=ev.filter(e=>e.side===lead&&e.d.td), bigp=tdl.length>=2&&tdl.some(e=>e.d.y>=40), cut=defOf(trail)>=14&&mg<=8&&last.side===trail;
-      if(half) hl=mg>=17?`${lead.name} cruising at the half`:`${lead.name} lead at the half`;
-      else if(goAhead) hl=firstLead&&ev.length>1?`${lead.name} take their first lead`:ev.length===1?`${lead.name} strike first`:`${lead.name} back in front`;
-      else if(cut) hl=`${trail.name} clawing back`;
-      else if(mg>=17) hl=pick([`${lead.name} running away with it`,`All ${lead.name} so far`]);
-      else if(mg>=9) hl=`${lead.name} in control`;
-      else if(late) hl=mg<=3?`${lead.name} clinging to the lead`:`${lead.name} trying to close it out`;
-      else if(bigp) hl=`${lead.name} land the big punch`;
-      else hl=pick([`${lead.name} out in front`,`${lead.name} have the edge`]);
-      if(goAhead&&!half) s1=`${capw(last.d.txt)} put the ${lead.name} ahead${when(last)}.`;
-      else if(cut) s1=`The ${trail.name} trailed by ${defOf(trail)} and have cut it to ${mg}.`;
-      else if(run>=14&&mg>=14) s1=`The ${lead.name} have scored ${run} unanswered points.`;
-      else s1=how(lead,mg>=17?'well in front':mg>=9?'in control':'in front'); }
+    if(!ev.length){ hl=g.period>=3?`Still scoreless in the ${ord(g.period)}`:qp>=1?'Defenses on top':'Still scoreless'; const n=(sm.drives||[]).length, tn=(tos[H.abbr]||0)+(tos[A.abbr]||0);
+      s1=n>1?`No points through ${numw(n)} drives${tn?`, with ${numw(tn)} turnover${tn>1?'s':''} already`:''}.`:'No points yet.'; }
+    else if(!lead){ const t=last.side, hole=holeOf(t), tiedNow=last.m===0&&last.pm!==0;
+      if(half) hl='All square at the half';
+      else if(tiedNow&&hole.d>=10) hl=`${t.name} erase a ${hole.d}-point hole`;
+      else if(tiedNow&&late) hl=last.d.who?`${last.d.who} ties it late`:`${t.name} tie it late`;
+      else if(tiedNow) hl=`${t.name} pull even at ${H.score}`;
+      else if(changes>=3) hl='Neither side can pull away';
+      else hl=`All tied at ${H.score}`;
+      s1=tiedNow&&hole.d>=10?`Down ${hole.them}–${hole.us} earlier, the ${t.name} tied it on ${last.d.txt}${when(last)}.`:changes>=2?`It has gone back and forth, with ${numw(changes)} lead changes; ${last.d.txt} tied it${when(last)}.`:`${capw(last.d.txt)} tied it${when(last)}.`; }
+    else { const hole=holeOf(lead), run=streak(lead), tr=streak(trail), tHole=defOf(trail), tdl=tdsOf(lead), mt=multi(lead), win=tookLead(lead);
+      const longest=[...tdl].sort((a,b)=>(b.d.y||0)-(a.d.y||0))[0], defTD=tdl.find(e=>/pick-six|return/.test(e.d.txt)), kicker=fgsOf(lead).length>=3&&!tdl.length?fgsOf(lead)[0].d.who:'';
+      const sloppy=(tos[trail.abbr]||0)>=3, shootout=qp>=1.5&&total/qp>=17&&trail.score>=14, slog=qp>=2&&total<=13;
+      let cat;
+      if(goAhead&&ev.length>1) cat='goahead';
+      else if(ev.length===1) cat='first';
+      else if(hole.d>=7) cat='comeback';
+      else if(tHole>=14&&mg<=8&&tr>=7) cat='clawing';
+      else if(trail.score===0&&qp>=2&&mg>=10) cat='shutout';
+      else if(run>=17) cat='run';
+      else if(mg>=21) cat='blowout';
+      else if(mt&&mt[1].length>=2) cat='multi';
+      else if(sloppy) cat='sloppy';
+      else if(defTD) cat='deftd';
+      else if(shootout) cat='shootout';
+      else if(kicker) cat='kicker';
+      else if(slog) cat='slog';
+      else if(late&&mg<=8) cat='late';
+      else if(qp<=2.5&&longest&&longest.d.y>=50&&longest.d.who) cat='bomb';
+      else if(qp<=2.5&&tdl.length>=2&&tdl.filter(e=>e.d.y>=30).length>=2) cat='bigplay';
+      else if(starOn(lead)&&(star.pass?star.yd>=250:star.yd>=100)) cat='star';
+      else cat=mg>=9?'control':'edge';
+      const atHalf=half?' at the half':'';
+      switch(cat){
+        case 'goahead':
+          hl=late?(last.d.who?`${last.d.who} puts the ${lead.name} ahead late`:`${lead.name} take the lead late`):hole.d>=10?`${lead.name} erase a ${hole.d}-point hole`:firstLead?`${lead.name} take their first lead`:changes>=3?pick([`${lead.name} grab it back`,`The lead changes hands again`]):`${lead.name} back in front`;
+          s1=`${hole.d>=10?`Down ${hole.them}–${hole.us} earlier, the ${lead.name} went ahead on ${last.d.txt}`:`${capw(last.d.txt)} put the ${lead.name} ahead`}${when(last)}.`; break;
+        case 'first':
+          hl=defTD&&defTD.d.who?`${defTD.d.who} opens the scoring on defense`:last.d.td&&last.d.y>=40&&last.d.who?`${last.d.who} breaks the ice from ${last.d.y}`:`${lead.name} strike first`;
+          s1=`${capw(last.d.txt)} put the ${lead.name} ahead${when(last)}.`; break;
+        case 'comeback':
+          hl=run>=14?pick([`${lead.name} score ${run} straight`,`${lead.name} erase a ${hole.them}–${hole.us} hole`]):hole.d>=14?`${lead.name} come all the way back`:pick([`${lead.name} erase a ${hole.them}–${hole.us} hole`,`${lead.name} flip the script`]);
+          { const runEv=[]; for(let i=ev.length-1;i>=0&&ev[i].side===lead;i--) runEv.unshift(ev[i]); const rt=runEv.filter(e=>e.d.td);
+            s1=run>=14?`Down ${hole.them}–${hole.us}, the ${lead.name} have scored ${run} unanswered${rt.length>1&&tdList(rt)?`, on touchdowns${tdList(rt)}`:win?`, taking the lead on ${win.d.txt}`:''}.`
+              :`The ${lead.name} trailed ${hole.them}–${hole.us} before ${win?win.d.txt:'a late score'} put them in front${win?when(win):''}.`; } break;
+        case 'clawing':
+          hl=pick([`${trail.name} cut it to ${mg}`,`${trail.name} clawing back`]); s1=`The ${trail.name} trailed by ${tHole} and have scored ${tr} straight to make it a ${mg<=8?'one-score ':''}game.`; break;
+        case 'shutout':
+          hl=half?`${lead.name} pitching a shutout at the half`:pick([`${lead.name} pitching a shutout`,`${trail.name} still looking for points`]); s1=how(lead,mg>=17?'well in front':'in control'); break;
+        case 'run':
+          hl=`${lead.name} score ${run} unanswered`; s1=`The ${lead.name} have scored the last ${run} points to open up a ${mg}-point lead.`; break;
+        case 'blowout':
+          hl=half?`${lead.name} cruising at the half`:pick([`${lead.name} running away with it`,`It's all ${lead.name}`]); s1=how(lead,'well in front'); break;
+        case 'multi':
+          hl=mt[1].length>=3?`${mt[0]} has ${numw(mt[1].length)} touchdowns`:`${mt[0]} finds the end zone twice`;
+          s1=`${mt[0]} has scored${tdList(mt[1])?` from${tdList(mt[1]).replace(/^ of/,'')}`:` ${numw(mt[1].length)} times`}, and the ${lead.name} lead by ${mg}.`; break;
+        case 'sloppy':
+          hl=`Turnovers are sinking the ${trail.name}`; s1=`The ${trail.name} have given it away ${numw(tos[trail.abbr])} times, and the ${lead.name} lead by ${mg}.`; break;
+        case 'deftd':
+          hl=defTD.d.who?`${defTD.d.who}'s defensive score has the ${lead.name} up`:`${lead.name} defense gets on the board`; s1=how(lead,mg>=9?'in control':'in front'); break;
+        case 'shootout':
+          hl=half?`${total} points by halftime`:pick([`${lead.name} lead a shootout`,`Nobody can get a stop`]); s1=`The teams have combined for ${total} points and ${numw(tdsOf(H).length+tdsOf(A).length)} touchdowns.`; break;
+        case 'kicker':
+          hl=`${kicker} has all ${lead.score} ${lead.name} points`; s1=`The ${lead.name} have settled for ${numw(fgsOf(lead).length)} field goals and still lead by ${mg}.`; break;
+        case 'slog':
+          hl=pick([`Points are hard to come by`,`${lead.name} lead a defensive battle`]); s1=`Only ${total} combined points so far. ${how(lead,'in front')}`; break;
+        case 'bomb':
+          hl=`${longest.d.who}'s ${longest.d.y}-yarder has the ${lead.name} up`; s1=how(lead,mg>=9?'in control':'in front'); break;
+        case 'bigplay':
+          hl=`${lead.name} land the big punch`; s1=how(lead,mg>=9?'in control':'in front'); break;
+        case 'late':
+          hl=mg<=3?`${lead.name} clinging to a ${mg}-point lead`:`${lead.name} trying to close it out`; s1=win?`${capw(win.d.txt)} put the ${lead.name} ahead${when(win)}, and they have held it since.`:how(lead,'in front'); break;
+        case 'star':
+          hl=`${star.who} is carrying the ${lead.name}`; s1=how(lead,mg>=9?'in control':'in front'); break;
+        default:
+          hl=half?`${lead.name} lead${mg>=9?' comfortably':''} at the half`:cat==='control'?pick([`${lead.name} in control`,`${lead.name} up by ${mg}`]):pick([`${lead.name} out in front`,`${lead.name} have the edge`]); s1=how(lead,mg>=9?'in control':'in front');
+      }
+      if(half&&!/half/.test(hl)&&['goahead','comeback','clawing','run','multi','sloppy','deftd','kicker','bomb','bigplay','star','late','first','slog'].includes(cat)&&hl.length<=28) hl+=atHalf;
+    }
     const pt=g.sit?.possId?(String(g.sit.possId)===String(H.id)?H:String(g.sit.possId)===String(A.id)?A:null):null;
     const now=half||!pt?'':`the ${pt.name} have the ball${g.sit.pos?`${g.sit.rz?' in the red zone':''} at the ${g.sit.pos}`:''}${late&&!goAhead?` with ${g.clock} left`:''}`.replace(/at the 50$/,'at midfield').replace(/at the 50 /,'at midfield ');
-    s2=star&&now?`${star}, and ${now}.`:star?star+'.':now?capw(now)+'.':'';
+    s2=star&&now?`${star.txt}, and ${now}.`:star?star.txt+'.':now?capw(now)+'.':'';
   }
   return {hl,body:(s1+' '+s2).trim()};
 }
