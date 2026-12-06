@@ -1077,6 +1077,8 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .bxl{font-weight:400;font-size:var(--t-foot);color:var(--ink2);line-height:1.35}
 .bx td{padding-top:11px;padding-bottom:11px}
 .bx td:nth-child(2){min-width:38px}.bx td:nth-child(3){min-width:44px}
+.rhl{font-weight:800;font-size:21px;line-height:1.2;letter-spacing:-.01em;color:#fff;margin-bottom:6px}
+.gd .recap{font-size:var(--t-body);margin-bottom:16px}
 </style>
 </head>
 <body>
@@ -1112,7 +1114,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-164548'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-185816'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1455,6 +1457,89 @@ function recap(g,sm){
     const bp=boxPlayers(sm)[0]; if(bp) s+=` Top fantasy line: ${bp.name} ${bp.pts.toFixed(1)} PPR (${bp.line.join(', ')}).`;
   }
   return s;
+}
+/* ---------------- game story: headline + two sentences, built from scoring plays and the box score ---------------- */
+const NUMW=['no','one','two','three','four','five','six','seven','eight','nine'];
+const numw=n=>NUMW[n]||String(n), capw=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const lastNm=n=>String(n||'').replace(/,?\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i,'').trim().split(' ').pop();
+function scoreDesc(p){ // ESPN scoring text -> "a 22-yard Burrow-to-Chase touchdown"
+  const td=p.scoringType?.abbreviation==='TD'||/touchdown/i.test(p.type?.text||''), t=String(p.text||'').replace(/\(.*?\)/g,'').trim();
+  const m=t.match(/^(.+?)\s+(\d+)\s+Y(?:d|ard)s?\.?\s+(.+)$/i); if(!m) return {td,txt:td?'a touchdown':/safety/i.test(t)?'a safety':'a field goal',who:''};
+  const who=lastNm(m[1]), y=+m[2], k=m[3].toLowerCase(), art=/^(8|11|18)/.test(String(y))?'an':'a', pf=m[3].match(/pass from (.+)$/i);
+  let txt;
+  if(pf) txt=`${art} ${y}-yard ${lastNm(pf[1])}-to-${who} touchdown`;
+  else if(/field goal/.test(k)) txt=`${art} ${y}-yard ${who} field goal`;
+  else if(/interception/.test(k)) txt=`a ${who} pick-six`;
+  else if(/fumble|punt|kickoff|return|blocked/.test(k)) txt=`a ${who} return touchdown`;
+  else txt=`${art} ${y}-yard ${who} run`;
+  return {td,txt,who,y,fg:/field goal/.test(k)};
+}
+function storyStar(sm,fin){ const top=boxPlayers(sm)[0]; if(!top||top.pts<(fin?12:9)) return '';
+  const r={py:0,pt:0,ry:0,rt:0,cy:0,ct:0,c:0};
+  for(const t of sm.box) for(const cat of t.stats) for(const a of cat.athletes){ if(a.athlete.id!==top.id) continue; const s=a.stats;
+    if(cat.name==='passing'){ r.py=+s[1]||0; r.pt=+s[3]||0; } else if(cat.name==='rushing'){ r.ry=+s[1]||0; r.rt=+s[3]||0; } else if(cat.name==='receiving'){ r.c=+s[0]||0; r.cy=+s[1]||0; r.ct=+s[3]||0; } }
+  const tdw=n=>n?` and ${n===1?'a touchdown':numw(n)+' touchdowns'}`:'';
+  if(r.py>r.ry+r.cy) return `${top.name} ${fin?'threw':'has thrown'} for ${r.py} yards${tdw(r.pt)}`;
+  if(r.cy>=r.ry) return `${top.name} ${fin?'finished with':'has'} ${r.c} catch${r.c===1?'':'es'} for ${r.cy} yards${tdw(r.ct+r.rt)}`;
+  return `${top.name} ${fin?'ran':'has run'} for ${r.ry} yards${tdw(r.rt+r.ct)}`;
+}
+function story(g,sm){
+  const H=g.home,A=g.away, fin=g.state==='post', half=/half/i.test(g.detail||''), ot=g.period>4;
+  let ph=0,pa=0; const ev=[];
+  for(const p of sm.scoring||[]){ const hs=+p.homeScore||0, as=+p.awayScore||0, side=hs-ph>=as-pa?H:A; ev.push({p,side,m:hs-as,pm:ph-pa,pts:Math.abs((hs-as)-(ph-pa)),d:scoreDesc(p)}); ph=hs; pa=as; }
+  const m=H.score-A.score, lead=m>0?H:m<0?A:null, trail=lead===H?A:H, mg=Math.abs(m), sgn=t=>t===H?1:-1;
+  const defOf=t=>Math.max(0,...ev.map(e=>-sgn(t)*e.m)), last=ev.at(-1);
+  let changes=0, pl=0; ev.forEach(e=>{ const s=Math.sign(e.m); if(s&&pl&&s!==pl) changes++; if(s) pl=s; });
+  const goAhead=!!(last&&lead&&last.side===lead&&sgn(lead)*last.pm<=0), firstLead=goAhead&&!ev.slice(0,-1).some(e=>sgn(lead)*e.m>0);
+  let run=0; if(lead) for(let i=ev.length-1;i>=0&&ev[i].side===lead;i--) run+=ev[i].pts;
+  const late=!fin&&g.period>=4&&g.clockSec<=300;
+  const hash=[...String(g.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7), pick=a=>a[hash%a.length];
+  const when=e=>{ const q=e.p.period?.number, c=e.p.clock?.displayValue; return q>4?' in overtime':(q===4||q===2)&&c?` with ${c} left in the ${ord(q)}`:q?` in the ${ord(q)}`:''; };
+  const how=(t,tail)=>{ const tds=ev.filter(e=>e.side===t&&e.d.td), fgs=ev.filter(e=>e.side===t&&e.d.fg);
+    if(!tds.length) return fgs.length?`${capw(numw(fgs.length))} field goal${fgs.length>1?'s have':' has'} the ${t.name} ${tail}.`:`The ${t.name} are ${tail}.`;
+    if(tds.length===1) return `${capw(tds[0].d.txt)} has the ${t.name} ${tail}.`;
+    if(tds.length===2){ const [a,b]=tds; if(a.d.who&&a.d.who===b.d.who) return `Two ${a.d.who} touchdowns have the ${t.name} ${tail}.`;
+      if(a.d.y>=15&&b.d.y>=15) return `Touchdowns of ${a.d.y} and ${b.d.y} yards have the ${t.name} ${tail}.`;
+      return a.d.who&&b.d.who?`Touchdowns from ${a.d.who} and ${b.d.who} have the ${t.name} ${tail}.`:`Two touchdowns have the ${t.name} ${tail}.`; }
+    const cnt={}; tds.forEach(e=>{ if(e.d.who) cnt[e.d.who]=(cnt[e.d.who]||0)+1; }); const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+    return `The ${t.name} have scored ${numw(tds.length)} touchdowns${top&&top[1]>1?`, ${numw(top[1])} by ${top[0]}`:''}.`; };
+  let hl='', s1='', s2='';
+  const star=storyStar(sm,fin);
+  if(fin){
+    const W=lead, L=trail;
+    if(!W){ hl='It ends in a tie'; s1='Neither side could break it in overtime.'; }
+    else { const def=defOf(W), lateWin=goAhead&&((last.p.period?.number===4&&(+last.p.clock?.value||999)<=120)||last.p.period?.number>4);
+      const tds=ev.filter(e=>e.side===W&&e.d.td).length, fgs=ev.filter(e=>e.side===W&&e.d.fg).length;
+      const tally=`${tds?numw(tds)+' touchdown'+(tds>1?'s':''):''}${tds&&fgs?' and ':''}${fgs?(fgs>1?numw(fgs)+' field goals':'a field goal'):''}`.replace(/^one touchdown/,'a touchdown');
+      if(ot) hl=`${W.name} win it in overtime`; else if(def>=17) hl=`${W.name} storm back to win`; else if(def>=10) hl=`${W.name} come back to win`;
+      else if(lateWin) hl=`${W.name} win it late`; else if(mg>=21) hl=`${W.name} roll past the ${L.name}`; else if(mg>=14) hl=`${W.name} handle the ${L.name}`;
+      else if(!def&&mg>8) hl=`${W.name} lead start to finish`; else if(mg<=8) hl=`${W.name} hold off the ${L.name}`; else hl=`${W.name} beat the ${L.name}`;
+      if(def>=10){ const i=ev.findIndex(e=>-sgn(W)*e.m===def); let w=0,l=0; ev.slice(i+1).forEach(e=>e.side===W?w+=e.pts:l+=e.pts); s1=`Down ${def} at one point, the ${W.name} outscored the ${L.name} ${w}–${l} the rest of the way.`; }
+      else if(lateWin||ot) s1=`${capw(last.d.txt)} won it${when(last)}.`;
+      else s1=tally?`The ${W.name} scored ${tally}${def?'':' and never trailed'}.`:`The ${W.name} won ${W.score}–${L.score}.`; }
+    if(star) s2=star+'.';
+  } else {
+    if(!ev.length){ hl=g.period>=2?'Defenses on top':'Still scoreless'; const n=(sm.drives||[]).length; s1=n>1?`No points yet through ${numw(n)} drives.`:'No points yet.'; }
+    else if(!lead){ hl=half?'Tied at the half':last.pm!==0?`${last.side.name} pull even`:`All tied at ${H.score}`;
+      s1=changes>=2?`It has gone back and forth, with ${numw(changes)} lead changes.`:`${capw(last.d.txt)} tied it${when(last)}.`; }
+    else { const tdl=ev.filter(e=>e.side===lead&&e.d.td), bigp=tdl.length>=2&&tdl.some(e=>e.d.y>=40), cut=defOf(trail)>=14&&mg<=8&&last.side===trail;
+      if(half) hl=mg>=17?`${lead.name} cruising at the half`:`${lead.name} lead at the half`;
+      else if(goAhead) hl=firstLead&&ev.length>1?`${lead.name} take their first lead`:ev.length===1?`${lead.name} strike first`:`${lead.name} back in front`;
+      else if(cut) hl=`${trail.name} clawing back`;
+      else if(mg>=17) hl=pick([`${lead.name} running away with it`,`All ${lead.name} so far`]);
+      else if(mg>=9) hl=`${lead.name} in control`;
+      else if(late) hl=mg<=3?`${lead.name} clinging to the lead`:`${lead.name} trying to close it out`;
+      else if(bigp) hl=`${lead.name} land the big punch`;
+      else hl=pick([`${lead.name} out in front`,`${lead.name} have the edge`]);
+      if(goAhead&&!half) s1=`${capw(last.d.txt)} put the ${lead.name} ahead${when(last)}.`;
+      else if(cut) s1=`The ${trail.name} trailed by ${defOf(trail)} and have cut it to ${mg}.`;
+      else if(run>=14&&mg>=14) s1=`The ${lead.name} have scored ${run} unanswered points.`;
+      else s1=how(lead,mg>=17?'well in front':mg>=9?'in control':'in front'); }
+    const pt=g.sit?.possId?(String(g.sit.possId)===String(H.id)?H:String(g.sit.possId)===String(A.id)?A:null):null;
+    const now=half||!pt?'':`the ${pt.name} have the ball${g.sit.pos?`${g.sit.rz?' in the red zone':''} at the ${g.sit.pos}`:''}${late&&!goAhead?` with ${g.clock} left`:''}`.replace(/at the 50$/,'at midfield').replace(/at the 50 /,'at midfield ');
+    s2=star&&now?`${star}, and ${now}.`:star?star+'.':now?capw(now)+'.':'';
+  }
+  return {hl,body:(s1+' '+s2).trim()};
 }
 function shortScorer(t){ return t.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').replace(/ (Yd|Yard).*$/i,'').trim(); }
 function ord(n){ return ['','1st','2nd','3rd','4th'][n]||(n>4?'OT':''); }
@@ -2034,7 +2119,8 @@ function preBody(g){ // before kickoff every tab still has something real to sho
 function detailBody(g){ const sm=S.summaries[g.id]; let h='';
   if(!sm){ if(g.state!=='pre') return skel(3); return preBody(g); }
   else if(S.detailTab==='summary'){
-    h+=`<div class="recap">${esc(recap(g,sm))}</div>`;
+    const st=g.state==='pre'?null:story(g,sm);
+    h+=st?`<div class="recap"><div class="rhl">${esc(st.hl)}</div>${esc(st.body)}</div>`:`<div class="recap">${esc(recap(g,sm))}</div>`;
     h+=`<div class="h">Scoring plays</div>`+(sm.scoring.length?sm.scoring.map(p=>{const k=p.scoringType?.abbreviation||'';return `<div class="sp"><img src="${p.team?.logo||''}" alt=""><span><span class="k ${k==='TD'?'td':''}">${k}</span><small>${p.clock?.displayValue||''} ${ord(p.period?.number)}</small></span><span>${esc(p.text)}</span><span class="sc num">${p.awayScore}–${p.homeScore}</span></div>`}).join(''):'<div class="note">No scores yet.</div>');
     h+=`<div class="h">Drives</div>`+[...sm.drives].reverse().map((d,i)=>{const cur=sm.current&&d.id===sm.current.id&&g.state==='in';const res=(d.shortDisplayResult||d.displayResult||'').toUpperCase();return `<div class="dv"><img src="${d.team?.logos?.[0]?.href||''}" alt=""><span><b>${d.team?.abbreviation||''}</b> ${esc(d.description||'')}<br><small>Started ${esc(d.start?.text||'')} · ${d.start?.clock?.displayValue||''} ${ord(d.start?.period?.number)}</small></span><span class="res ${cur?'cur':res.replace(/[^A-Z]/g,'')}">${cur?'Driving':esc(d.displayResult||d.result||'')}</span></div>`}).join('');
   } else if(S.detailTab==='box'){
