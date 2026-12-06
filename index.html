@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-193005'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-193208'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1137,7 +1137,10 @@ const SLEEPER_MS = 30000; // fantasy + usage + top scorers
 const SCORING = {pass_yd:.04,pass_td:4,pass_int:-1,rush_yd:.1,rush_td:6,rec:1,rec_yd:.1,rec_td:6,fum_lost:-2,ret_td:6,fg:3,xp:1};
 // app-wide scoring format for player points outside a matchup: the format most of the user's leagues use; PPR with no leagues or on a tie
 const FMTS={ppr:{k:'pts_ppr',rec:1,l:'PPR',rk:'ppr'},half:{k:'pts_half_ppr',rec:.5,l:'½ PPR',rk:'half_ppr'},std:{k:'pts_std',rec:0,l:'Std',rk:'std'}};
-function fmtNow(){ const c={ppr:0,half:0,std:0}; for(const l of S.sleeper?.leagues||[]){ const r=+(l.scoring_settings?.rec??1); c[r>=1?'ppr':r>0?'half':'std']++; }
+function fmtNow(){ const c={ppr:0,half:0,std:0};
+  // on the Fantasy tab everything follows the league that is selected there
+  if(S.view==='fantasy'){ const sel=(S.sleeper?.leagues||[]).find(l=>l.league_id===S.sleeper.league); if(sel){ const r=+(sel.scoring_settings?.rec??1), f=FMTS[r>=1?'ppr':r>0?'half':'std']; SCORING.rec=f.rec; return f; } }
+  for(const l of S.sleeper?.leagues||[]){ const r=+(l.scoring_settings?.rec??1); c[r>=1?'ppr':r>0?'half':'std']++; }
   const top=Math.max(c.ppr,c.half,c.std), w=Object.keys(c).filter(k=>c[k]===top), f=FMTS[top&&w.length===1?w[0]:'ppr']; SCORING.rec=f.rec; return f; }
 const fk=()=>fmtNow().k;
 const TEAMMAP = {WAS:'WSH'};           // Sleeper -> ESPN
