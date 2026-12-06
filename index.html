@@ -1064,6 +1064,12 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .slpr{display:flex;gap:10px}
 .slpr input{flex:1;min-width:0;height:44px!important;padding:0 14px!important;border-radius:12px!important;font-size:17px!important;background:rgba(255,255,255,.1)!important;color:#fff}
 .slpr .tbtn{height:44px;padding:0 20px;border-radius:12px;background:rgba(255,255,255,.2)!important;color:#fff!important;font-weight:600}
+
+/* ESPN league settings */
+.slpr select{flex:1;min-width:0;height:44px;padding:0 12px;border:0;border-radius:12px;font-size:16px;background:rgba(255,255,255,.1);color:#fff;-webkit-appearance:none;appearance:none}
+.eerr{color:#FF8A7A;font-size:14px;margin:0 0 10px}
+.eld{flex:1;color:var(--mute);font-size:14px;align-self:center}
+.setting.slp+.setting.slp{margin-top:10px}
 </style>
 </head>
 <body>
@@ -1099,7 +1105,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-152500'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-162629'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1208,6 +1214,62 @@ function syncLivePts(d){ const sl=S.sleeper; for(const m of d.matchups||[]){ m.p
     for(const id of m.players||[]){ const st=sl.statsById?.[id]?.stats; if(!st) continue; const sp=+m.players_points[id]||0, cp=statPts(d.league,st);
       if(cp>sp+0.05){ m.players_points[id]=cp; changed=true; } }
     if(changed){ m.starters_points=(m.starters||[]).map(id=>id&&id!=='0'?(+m.players_points[id]||0):0); m.points=Math.round(m.starters_points.reduce((a,b)=>a+b,0)*100)/100; } } }
+/* ---------------- ESPN fantasy leagues (public leagues only) ----------------
+   ESPN's league data is reshaped into the same {league, rosters, users, matchups} form Sleeper data uses, with ESPN players
+   matched to Sleeper player ids by name + team, so every view (matchup, chips, injury news, my players) works unchanged. */
+const ESPNF='https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl';
+const PRO={1:'ATL',2:'BUF',3:'CHI',4:'CIN',5:'CLE',6:'DAL',7:'DEN',8:'DET',9:'GB',10:'TEN',11:'IND',12:'KC',13:'LV',14:'LAR',15:'MIA',16:'MIN',17:'NE',18:'NO',19:'NYG',20:'NYJ',21:'PHI',22:'ARI',23:'PIT',24:'LAC',25:'SF',26:'SEA',27:'TB',28:'WAS',29:'CAR',30:'JAX',33:'BAL',34:'HOU'};
+const ESLOT={0:'QB',2:'RB',3:'RB/WR',4:'WR',5:'WR/TE',6:'TE',7:'OP',16:'DEF',17:'K',23:'FLEX'}, ESLOT_ORDER=[0,2,3,4,5,6,23,7,16,17];
+function espnCfg(){ try{ const c=JSON.parse(localStorage.getItem('espn_leagues')||'[]'); return Array.isArray(c)?c:[]; }catch(e){ return []; } }
+function saveEspnCfg(c){ try{ localStorage.setItem('espn_leagues',JSON.stringify(c)); }catch(e){} }
+function espnNameIndex(){ const m={}; for(const [id,p] of Object.entries(S.sleeper.players)){ if(p.syn||p.pos==='DEF') continue; const k=normName(p.name); m[k+'|'+(p.team||'')]=id; if(!m[k]) m[k]=id; } return m; }
+function espnMatch(pl,idx){ const sl=S.sleeper, team=PRO[pl.proTeamId]||'';
+  if(pl.defaultPositionId===16&&team){ if(!sl.players[team]) sl.players[team]={name:String(pl.fullName||team).replace(/ D\/ST$/,''),pos:'DEF',team}; return team; }
+  const k=normName(pl.fullName); let id=idx[k+'|'+team]||idx[k];
+  if(!id){ id='e'+pl.id; if(!sl.players[id]) sl.players[id]={name:pl.fullName,pos:{1:'QB',2:'RB',3:'WR',4:'TE',5:'K'}[pl.defaultPositionId]||'',team,syn:1}; }
+  if(sl.players[id]&&!sl.players[id].espn) sl.players[id].espn=String(pl.id);
+  return id; }
+async function loadEspnLeague(cfg){
+  const sl=S.sleeper, key='espn:'+cfg.id, old=sl.data[key]; if(old&&Date.now()-old.at<60000&&old.teamId===cfg.teamId) return old;
+  const y=sl.season||new Date().getFullYear();
+  const j=await getJSON(`${ESPNF}/seasons/${y}/segments/0/leagues/${encodeURIComponent(cfg.id)}?scoringPeriodId=${sl.week}&view=mSettings&view=mTeam&view=mMatchupScore&view=mBoxscore${old?.needRoster?'&view=mRoster':''}`);
+  const sp=j.scoringPeriodId||sl.week, mp=j.status?.currentMatchupPeriod, cur=(j.schedule||[]).filter(m=>m.matchupPeriodId===mp);
+  const idx=espnNameIndex(), counts=j.settings?.rosterSettings?.lineupSlotCounts||{}, slots=[]; ESLOT_ORDER.forEach(q=>{ for(let i=0;i<(counts[q]||0);i++) slots.push(q); });
+  const sideOf={}; cur.forEach(m=>['home','away'].forEach(h=>{ if(m[h]) sideOf[m[h].teamId]={side:m[h],mid:m.id}; }));
+  const users=[], rosters=[], matchups=[], projOv={}, teams=[]; let any=false;
+  for(const t of j.teams||[]){ const mine=cfg.teamId!=null&&String(t.id)===String(cfg.teamId), uid=mine?sl.user.user_id:key+':'+t.id;
+    const nm=t.name||`${t.location||''} ${t.nickname||''}`.trim()||t.abbrev||'Team '+t.id; teams.push({id:t.id,name:nm});
+    users.push({user_id:uid,display_name:t.abbrev||'',metadata:{team_name:nm},avatar_url:t.logo||''});
+    const sb=sideOf[t.id], fromSide=!!sb?.side?.rosterForCurrentScoringPeriod, ents=sb?.side?.rosterForCurrentScoringPeriod?.entries||t.roster?.entries||[]; if(ents.length) any=true;
+    const pts={}, bySlot={}, players=[], reserve=[];
+    for(const e of ents){ const pe=e.playerPoolEntry, pl=pe?.player; if(!pl) continue; const id=espnMatch(pl,idx); players.push(id);
+      const st=pl.stats||[], act=st.find(x=>x.statSourceId===0&&x.scoringPeriodId===sp&&x.statSplitTypeId===1), pr=st.find(x=>x.statSourceId===1&&x.scoringPeriodId===sp&&x.statSplitTypeId===1);
+      pts[id]=+(act?.appliedTotal??(fromSide?pe.appliedStatTotal:0)??0)||0; if(pr&&pr.appliedTotal!=null) projOv[id]=+pr.appliedTotal;
+      if(sl.players[id]?.syn&&pl.injuryStatus&&pl.injuryStatus!=='ACTIVE') sl.players[id].inj=pl.injuryStatus[0]+pl.injuryStatus.slice(1).toLowerCase().replace(/_/g,' ');
+      (bySlot[e.lineupSlotId]=bySlot[e.lineupSlotId]||[]).push(id); if(e.lineupSlotId===21) reserve.push(id); }
+    const used={}; const starters=slots.map(q=>(bySlot[q]||[])[used[q]=(used[q]??-1)+1]||'0');
+    rosters.push({roster_id:t.id,owner_id:uid,players,starters:starters.filter(x=>x!=='0'),reserve,settings:{wins:t.record?.overall?.wins??0,losses:t.record?.overall?.losses??0}});
+    if(sb) matchups.push({roster_id:t.id,matchup_id:sb.mid,points:+(sb.side.totalPointsLive??sb.side.totalPoints??0)||0,starters,players,players_points:pts}); }
+  const league={league_id:key,name:j.settings?.name||'ESPN league '+cfg.id,espn:true,roster_positions:slots.map(q=>ESLOT[q]).concat(['BN']),scoring_settings:{rec:1},projOv};
+  // no rosters in the slim response? ask for the full roster view next time
+  return sl.data[key]={league,rosters,users,matchups,espnTeams:teams,teamId:cfg.teamId,at:any||old?.needRoster?Date.now():0,needRoster:old?.needRoster||!any};
+}
+async function loadEspnLeagues(){ const sl=S.sleeper; sl.espnErr=sl.espnErr||{}; const cfgs=espnCfg();
+  await Promise.all(cfgs.map(async c=>{ try{ await loadEspnLeague(c); delete sl.espnErr[c.id]; }catch(e){ sl.espnErr[c.id]=/^401/.test(e.message)?'This league is private. Its commissioner has to make it viewable to the public.':/^404/.test(e.message)?'No ESPN league with that ID this season.':'Could not load this league ('+String(e.message).slice(0,30)+').'; } }));
+  for(const k of Object.keys(sl.data)) if(k.startsWith('espn:')&&!cfgs.some(c=>'espn:'+c.id===k)) delete sl.data[k];
+  sl.leagues=(sl.leagues||[]).filter(l=>!l.espn).concat(cfgs.map(c=>sl.data['espn:'+c.id]?.league).filter(Boolean));
+}
+function espnSettingsHTML(){ const sl=S.sleeper, cfgs=espnCfg();
+  return `<div class="sect">ESPN leagues</div>`+cfgs.map(c=>{ const d=sl.data['espn:'+c.id], err=sl.espnErr?.[c.id];
+    return `<div class="setting slp"><label>${esc(d?.league?.name||'ESPN league '+c.id)}</label>${err?`<div class="eerr">${esc(err)}</div>`:''}<div class="slpr">${d?`<select data-et="${esc(c.id)}"><option value="">Which team is yours?</option>${d.espnTeams.map(t=>`<option value="${t.id}" ${String(t.id)===String(c.teamId)?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`:'<span class="eld">'+(err?'':'Loading…')+'</span>'}<button class="tbtn" data-er="${esc(c.id)}">Remove</button></div></div>`; }).join('')
+   +`<div class="setting slp"><label for="espnid">Add a public ESPN league</label><div class="slpr"><input id="espnid" value="${esc(S.espnDraft||'')}" inputmode="numeric" placeholder="League ID" enterkeyhint="go" autocomplete="off"><button class="tbtn" id="espngo">Add</button></div></div>`; }
+async function espnReload(){ try{ await loadSleeper(false); }catch(e){} render(); }
+function wireEspn(){
+  const i=$('#espnid'); if(i){ i.oninput=()=>{ S.espnDraft=i.value; }; i.onkeydown=e=>{ if(e.key==='Enter') $('#espngo').click(); }; }
+  const go=$('#espngo'); if(go) go.onclick=()=>{ const m=String($('#espnid').value).match(/(\d{3,})/); if(!m) return; const c=espnCfg(); if(!c.some(x=>String(x.id)===m[1])) c.push({id:m[1],teamId:null}); saveEspnCfg(c); S.espnDraft=''; $('#espnid').blur(); espnReload(); };
+  document.querySelectorAll('[data-er]').forEach(b=>b.onclick=()=>{ saveEspnCfg(espnCfg().filter(x=>String(x.id)!==b.dataset.er)); delete S.sleeper.espnErr?.[b.dataset.er]; espnReload(); });
+  document.querySelectorAll('[data-et]').forEach(sel=>sel.onchange=()=>{ const c=espnCfg(); const x=c.find(x=>String(x.id)===sel.dataset.et); if(x){ x.teamId=sel.value||null; saveEspnCfg(c); } sel.blur(); espnReload(); });
+}
 async function loadSleeper(full){
   const sl=S.sleeper;
   if(full||!sl.user){
@@ -1215,7 +1277,7 @@ async function loadSleeper(full){
     sl.user=await getJSON(`${SLP}/user/${encodeURIComponent(sl.username)}`);
     sl.leagues=await getJSON(`${SLP}/user/${sl.user.user_id}/leagues/nfl/${sl.season}`);
     if(!sl.league && sl.leagues.length) sl.league=localStorage.getItem('slp_league')||sl.leagues[0].league_id;
-    if(!sl.leagues.find(l=>l.league_id===sl.league)) sl.league=sl.leagues[0]?.league_id;
+    if(!sl.leagues.find(l=>l.league_id===sl.league)&&!String(sl.league).startsWith('espn:')) sl.league=sl.leagues[0]?.league_id;
   }
   const pos='&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K&position[]=DEF';
   const [stats,proj]=await Promise.all([
@@ -1228,15 +1290,17 @@ async function loadSleeper(full){
   sl.statsById={}; stats.forEach(r=>sl.statsById[r.player_id]=r);
   sl.projById={}; proj.forEach(r=>sl.projById[r.player_id]=r);
   // league data (all leagues, so game cards can flag my players everywhere)
-  await Promise.all(sl.leagues.map(async l=>{
+  await Promise.all(sl.leagues.filter(l=>!l.espn).map(async l=>{
     const d=sl.data[l.league_id]||{};
     if(!d.rosters){ [d.rosters,d.users]=await Promise.all([getJSON(`${SLP}/league/${l.league_id}/rosters`),getJSON(`${SLP}/league/${l.league_id}/users`)]); }
     d.matchups=await getJSON(`${SLP}/league/${l.league_id}/matchups/${sl.week}`);
     d.league=l; sl.data[l.league_id]=d; syncLivePts(d);
   }));
+  await loadEspnLeagues();
+  if(!sl.leagues.find(l=>l.league_id===sl.league)) sl.league=sl.leagues[0]?.league_id;
   // any roster player we still can't name? pull the big player list once (cached)
   const unknown=new Set();
-  Object.values(sl.data).forEach(d=>d.rosters.forEach(r=>(r.players||[]).forEach(p=>{ if(!sl.players[p]) unknown.add(p); })));
+  Object.values(sl.data).forEach(d=>{ if(!d.league?.espn) d.rosters.forEach(r=>(r.players||[]).forEach(p=>{ if(!sl.players[p]) unknown.add(p); })); });
   if(unknown.size){
     let cache=null; try{ cache=JSON.parse(localStorage.getItem('slp_players')||'null'); }catch(e){}
     if(!cache||cache.v!==2||Date.now()-cache.t>7*864e5){
@@ -1253,8 +1317,8 @@ function buildMine(){ // playerId -> {leagues:[name], pts}
     const my=d.rosters.find(r=>r.owner_id===sl.user.user_id||(r.co_owners||[]).includes(sl.user.user_id)); if(!my) continue;
     const mm=d.matchups.find(m=>m.roster_id===my.roster_id);
     const om=mm&&d.matchups.find(m=>m.matchup_id===mm.matchup_id&&m.roster_id!==my.roster_id);
-    (mm?.starters||my.starters||[]).forEach(p=>{ (mine[p]=mine[p]||[]).push(d.league.name); });
-    (om?.starters||[]).forEach(p=>{ (opp[p]=opp[p]||[]).push(d.league.name); });
+    (mm?.starters||my.starters||[]).forEach(p=>{ if(!p||p==='0') return; (mine[p]=mine[p]||[]).push(d.league.name); });
+    (om?.starters||[]).forEach(p=>{ if(!p||p==='0') return; (opp[p]=opp[p]||[]).push(d.league.name); });
   }
   sl.mine=mine; sl.opp=opp;
   // by ESPN team -> list of my starters, for game cards
@@ -1289,13 +1353,13 @@ function schedule(){ clearInterval(S.timer); clearInterval(S.timer2); S.timer=se
 
 /* ---------------- helpers ---------------- */
 const teamLogo=a=>`https://a.espncdn.com/i/teamlogos/nfl/500/${String(TEAMMAP[a]||a||'').toLowerCase()}.png`;
-const thumb=(id,pos)=>pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`;
+const thumb=(id,pos)=>/^e\d+$/.test(id)?`https://a.espncdn.com/i/headshots/nfl/players/full/${String(id).slice(1)}.png`:pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`;
 const espnHead=id=>`https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png`;
 const IMGERR=`onerror="this.style.visibility='hidden'"`;
 function teamOf(abbr){ if(S._tmFor!==S.games){ S._tmFor=S.games; S._tm={}; for(const g of S.games){ S._tm[g.home.abbr]={g,t:g.home,opp:g.away}; S._tm[g.away.abbr]={g,t:g.away,opp:g.home}; } } if(abbr in S._tm) return S._tm[abbr]; for(const g of S.games){ if(g.home.abbr===abbr) return {g,t:g.home,opp:g.away}; if(g.away.abbr===abbr) return {g,t:g.away,opp:g.home}; } return null; }
 function posMatch(sel,pos){ return sel==='ALL'||(sel==='FLEX'?['RB','WR','TE'].includes(pos):pos===sel); }
 function scoreKey(league){ return league||'pts_ppr'; } // the league object: projections are scored with its own scoring_settings
-function projOf(id,key){ const st=S.sleeper.projById?.[id]?.stats; if(!st) return undefined; if(typeof key==='string') return st[key]; const sc=key.scoring_settings||{}; if(!('rush_yd' in sc||'rec_yd' in sc||'pass_yd' in sc)){ const r=+(sc.rec??1); return st[r>=1?'pts_ppr':r>0?'pts_half_ppr':'pts_std']; } return statPts(key,st); }
+function projOf(id,key){ if(key&&typeof key==='object'&&key.projOv){ const v=key.projOv[id]; if(v!=null) return v; } const st=S.sleeper.projById?.[id]?.stats; if(!st) return undefined; if(typeof key==='string') return st[key]; const sc=key.scoring_settings||{}; if(!('rush_yd' in sc||'rec_yd' in sc||'pass_yd' in sc)){ const r=+(sc.rec??1); return st[r>=1?'pts_ppr':r>0?'pts_half_ppr':'pts_std']; } return statPts(key,st); }
 function fracLeft(team){ // share of the game still to be played for a team, 0..1
   const x=teamOf(TEAMMAP[team]||team); if(!x) return 1; const g=x.g;
   if(g.state==='post') return 0; if(g.state==='pre') return 1;
@@ -1417,7 +1481,7 @@ function render(){
   if(S.openMu) renderModal();
   if(S.prof.open&&S.prof.season===S.sleeper.season){ loadProfile(S.prof.open,S.prof.season).then(renderProfile).catch(()=>{}); }
 }
-function avatarOf(d,r){ const u=r&&d.users.find(u=>u.user_id===r.owner_id); return u?.avatar?`https://sleepercdn.com/avatars/thumbs/${u.avatar}`:''; }
+function avatarOf(d,r){ const u=r&&d.users.find(u=>u.user_id===r.owner_id); return u?.avatar_url||(u?.avatar?`https://sleepercdn.com/avatars/thumbs/${u.avatar}`:''); }
 function matchupStrip(){
   const ms=myMatchups(); if(!ms.length) return '';
   return `<div class="strip">${ms.map(m=>{const lead=m.myProj>=m.opProj;return `<div class="ms" data-lg="${m.league.league_id}"><div class="ln">${esc(m.league.name)}</div>
@@ -1638,7 +1702,7 @@ function renderFantasy(){
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
   h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=ownKind(r.id);return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
-  h+=`<div class="sect">Sleeper account</div>`+setting;
+  h+=`<div class="sect">Sleeper account</div>`+setting+espnSettingsHTML();
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
 function injuryNews(){
@@ -1850,7 +1914,7 @@ $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal()
 function sizeBoard(){ // Top scorers: show 15 rows, scroll the rest inside the pill
   const w=document.querySelector('.lbwrap'); if(!w) return; const rows=w.querySelectorAll('tbody tr'), hd=w.querySelector('thead');
   if(rows.length<=15){ S.lbMaxH=''; w.style.maxHeight=''; return; } if(S.lbMaxH) return; const top=hd?hd.offsetHeight:0; const h=top+rows[15].offsetTop-rows[0].offsetTop; if(h<=top) return; S.lbMaxH=h+'px'; w.style.maxHeight=S.lbMaxH; }
-function wireFantasy(){ requestAnimationFrame(sizeBoard);
+function wireFantasy(){ requestAnimationFrame(sizeBoard); wireEspn();
   const lw=document.querySelector('.lbwrap'); if(lw&&!lw._sx){ lw._sx=1; lw.addEventListener('scroll',()=>$('#v-fantasy').classList.toggle('lbsx',lw.scrollLeft>4),{passive:true}); } // compact name column while scrolled sideways const lm=$('#lbmore'); if(lm) lm.onclick=()=>{ S.lbLimit=(S.lbLimit||50)+50; render(); };
   const su=$('#slpuser'); if(su){ su.onfocus=()=>{ const go=()=>su.scrollIntoView({block:'center',behavior:'smooth'}); setTimeout(go,300); window.visualViewport&&visualViewport.addEventListener('resize',go,{once:true}); }; su.oninput=()=>{ S.sleeper.draftUser=su.value; }; su.onkeydown=e=>{ if(e.key==='Enter') $('#slpgo').click(); }; }
   const sg=$('#slpgo'); if(sg) sg.onclick=(async()=>{ S.sleeper.username=$('#slpuser').value.trim(); S.sleeper.draftUser=null; localStorage.setItem('slp_user',S.sleeper.username); S.sleeper.user=null; S.sleeper.league=null; S.sleeper.data={}; $('#v-fantasy').innerHTML='<div class="empty">Loading…</div>'; try{ await loadSleeper(true); }catch(e){ S.err='Sleeper: '+e.message; } render(); });
@@ -1887,12 +1951,12 @@ function rosterBadges(id){
   return sl.leagues.map(l=>{ const v=idx[id]?.[l.name]; const short=l.name.split(' ').map(w=>w[0]).join('').slice(0,3); return v==='ME'?`<span class="own" title="${esc(l.name)}: yours">${short}</span>`:v?`<span class="ro" title="${esc(l.name)}: ${esc(v)}">${short}</span>`:`<span class="fa" title="${esc(l.name)}: free agent">${short} FA</span>`; }).join('');
 }
 /* ---------------- head-to-head matchup ---------------- */
-function headshot(id,pos){ return pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`; }
+function headshot(id,pos){ return /^e\d+$/.test(id)?thumb(id,pos):pos==='DEF'?`https://sleepercdn.com/images/team_logos/nfl/${String(id).toLowerCase()}.png`:`https://sleepercdn.com/content/nfl/players/thumb/${id}.jpg`; }
 const injAb=t=>({questionable:'Q',doubtful:'D',out:'O',ir:'IR',pup:'PUP',suspended:'SUS',sus:'SUS',na:'NA',cov:'COV',dnr:'DNR'})[String(t||'').trim().toLowerCase()]||String(t||'').slice(0,3).toUpperCase(); // injury status -> short tag
 const softBreak=t=>esc(t).replace(/(&amp;|[\/=_\-])/g,'$1<wbr>'); // let long names wrap after / = & _ -
 function h2h(d,my,mm,or,om,opts={}){ const isMine=opts.mine!==false, showBench=opts.bench??S.showBench;
   const sl=S.sleeper, key=scoreKey(d.league), slots=d.league.roster_positions.filter(x=>!['BN','IR','TAXI'].includes(x));
-  const T=(r,m)=>{ const u=d.users.find(u=>u.user_id===r.owner_id); return {name:teamName(d,r),user:u?.display_name||'',av:u?.avatar?`https://sleepercdn.com/avatars/thumbs/${u.avatar}`:'',rec:`${r.settings?.wins??0}-${r.settings?.losses??0}`,pts:m.points||0,proj:matchupProj(m,key),left:m.starters.filter(p=>{const pl=sl.players[p];return pl&&pl.team&&!gameStatusFor(pl.team).done;}).length,m,r}; };
+  const T=(r,m)=>{ const u=d.users.find(u=>u.user_id===r.owner_id); return {name:teamName(d,r),user:u?.display_name||'',av:u?.avatar_url||(u?.avatar?`https://sleepercdn.com/avatars/thumbs/${u.avatar}`:''),rec:`${r.settings?.wins??0}-${r.settings?.losses??0}`,pts:m.points||0,proj:matchupProj(m,key),left:m.starters.filter(p=>{const pl=sl.players[p];return pl&&pl.team&&!gameStatusFor(pl.team).done;}).length,m,r}; };
   const A=T(my,mm), B=T(or,om);
   const wp=1/(1+Math.exp(-(A.proj-B.proj)/11));
   const short=(id,p)=>{ if(p.pos==='DEF') return (p.name||pname(id)).split(' ').pop(); const n=pname(id).split(' '); return n.length>1?n[0][0]+'. '+n.slice(1).join(' '):n[0]; };
@@ -2059,40 +2123,6 @@ if(/[?&]v=/.test(location.search)){ try{ const u=new URLSearchParams(location.se
 
 
 
-/* ---- hidden feasibility test for ESPN fantasy leagues: open with ?espntest or ?espntest=<league id> ---- */
-(function espnTest(){
-  const q=new URLSearchParams(location.search); if(!q.has('espntest')) return;
-  const box=document.createElement('div'); box.id='espntest';
-  box.style.cssText='position:fixed;inset:12px;z-index:99;overflow:auto;background:#0b0f1c;color:#fff;border-radius:18px;padding:16px;font:13px/1.4 -apple-system,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.2)';
-  const yr=new Date().getMonth()<2?new Date().getFullYear()-1:new Date().getFullYear();
-  box.innerHTML=`<b style="font-size:17px">ESPN league test</b><div style="color:#aaa;margin:4px 0 10px">Type an ESPN league ID (the number after leagueId= in the league's web address), tap Test, then screenshot the results.</div>
-   <div style="display:flex;gap:8px;margin-bottom:6px"><input id="et-id" inputmode="numeric" placeholder="League ID" value="${esc(q.get('espntest')||'')}" style="flex:1;min-width:0;height:44px;border:0;border-radius:10px;padding:0 12px;background:#222838;color:#fff;font-size:16px"><input id="et-yr" inputmode="numeric" value="${yr}" style="width:84px;height:44px;border:0;border-radius:10px;padding:0 12px;background:#222838;color:#fff;font-size:16px"><button id="et-go" style="height:44px;padding:0 18px;border:0;border-radius:10px;background:#3a4258;color:#fff;font-weight:600;font-size:15px">Test</button></div>
-   <button id="et-x" style="position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:#333;color:#fff;font-size:18px">×</button><div id="et-out"></div>`;
-  document.body.appendChild(box);
-  box.querySelector('#et-x').onclick=()=>box.remove();
-  const out=box.querySelector('#et-out');
-  const run=async()=>{ const id=box.querySelector('#et-id').value.trim(), y=box.querySelector('#et-yr').value.trim(); out.innerHTML='';
-    const views='?view=mTeam&view=mMatchup&view=mRoster&view=mSettings&view=mMatchupScore';
-    const tests=[['Can this page read ESPN fantasy at all? (no league)',`https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${y}?view=kona_game_state`]];
-    if(id){ tests.push(['League (current host)',`https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${y}/segments/0/leagues/${id}${views}`]);
-            tests.push(['League (older host)',`https://fantasy.espn.com/apis/v3/games/ffl/seasons/${y}/segments/0/leagues/${id}${views}`]); }
-    for(const [name,url] of tests){ const row=document.createElement('div'); row.style.cssText='padding:10px 0;border-top:1px solid #333'; row.innerHTML=`<b>${esc(name)}</b><div style="color:#888;word-break:break-all;font-size:11px">${esc(url)}</div><div>…</div>`; out.appendChild(row); const o=row.lastChild;
-      try{ const r=await fetch(url,{cache:'no-store',credentials:'omit'}); const t=await r.text(); let j=null; try{ j=JSON.parse(t); }catch(e){}
-        let h=`<span style="color:${r.ok?'#4cde6e':'#ff6b63'}">HTTP ${r.status}</span> · ${j?'JSON':'not JSON'} · ${t.length} chars`;
-        if(j&&r.ok&&j.teams){ const tm=j.teams||[], sc=j.schedule||[], wk=j.scoringPeriodId||j.status?.currentMatchupPeriod; const cur=sc.filter(m=>m.matchupPeriodId===(j.status?.currentMatchupPeriod));
-          const nm=t=>t?(t.name||((t.location||'')+' '+(t.nickname||'')).trim()||t.abbrev):'?'; const byId=Object.fromEntries(tm.map(t=>[t.id,t]));
-          const roster=tm[0]?.roster?.entries?.length; const p0=tm[0]?.roster?.entries?.[0]?.playerPoolEntry?.player;
-          h+=`<div style="margin-top:6px">League: <b>${esc(j.settings?.name||'?')}</b> · ${tm.length} teams · week ${esc(wk)} · ${sc.length} scheduled matchups</div>`
-           +`<div style="color:#ccc">Teams: ${esc(tm.slice(0,4).map(nm).join(', '))}…</div>`
-           +(cur.length?`<div style="color:#ccc">This week: ${esc(cur.slice(0,3).map(m=>`${nm(byId[m.away?.teamId])} ${m.away?.totalPointsLive??m.away?.totalPoints??'-'} – ${m.home?.totalPointsLive??m.home?.totalPoints??'-'} ${nm(byId[m.home?.teamId])}`).join(' | '))}</div>`:'')
-           +`<div style="color:#ccc">Roster entries on first team: ${roster??'none'}${p0?` · first player: ${esc(p0.fullName)} (ESPN id ${p0.id}, has stats: ${!!(p0.stats&&p0.stats.length)})`:''}</div>`
-           +`<div style="color:#ccc">Scoring items: ${j.settings?.scoringSettings?.scoringItems?.length??'none'} · lineup slots: ${Object.keys(j.settings?.rosterSettings?.lineupSlotCounts||{}).length}</div>`; }
-        else if(j){ h+=`<div style="color:#ccc;margin-top:6px">${esc(JSON.stringify(j).slice(0,260))}</div>`; }
-        else h+=`<div style="color:#ccc;margin-top:6px">${esc(t.slice(0,160))}</div>`;
-        o.innerHTML=h;
-      }catch(e){ o.innerHTML=`<span style="color:#ff6b63">Blocked / failed before any answer: ${esc(e.message)}</span><div style="color:#ccc">This usually means ESPN doesn't allow web pages to read this address.</div>`; } } };
-  box.querySelector('#et-go').onclick=run; run();
-})();
 restoreUI();
 (function(){ if(!document.querySelector(`.tabs button[data-v=${S.view}]`)) S.view='games'; syncTabs(); })();
 refresh(); schedule();
