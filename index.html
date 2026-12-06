@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-192216'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-192636'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1958,7 +1958,7 @@ function todayHTML(id){
     else if(p.pos!=='RB'&&tg<=2&&played>.4&&!tds) s1=`${L} has barely been heard from: ${A}.`;
     else s1=d>=2?`${L} is ${p.pos==='RB'?'moving the chains':'getting open'}: ${A}.`:d<=-2?`It's been a quiet one for ${L}: ${A}.`:`${L} is getting steady work: ${A}.`; }
   const col=pr==null?'':pts>=pr||d>1?'up':d<-1?'dn':'';
-  const s2=pr==null?`That's ${pl(+pts.toFixed(1),'point')}.`:`That's ${pl(+pts.toFixed(1),'point')}, ${pts>=pr?'already past':d>1?'ahead of pace for':d<-1?'behind pace for':'right on pace for'} his ${pr.toFixed(1)} projection.`;
+  const s2=pr==null?`${pl(+pts.toFixed(1),'point')}.`:`${pl(+pts.toFixed(1),'point')}, ${pts>=pr?'already past':d>1?'ahead of pace for':d<-1?'behind pace for':'right on pace for'} his ${pr.toFixed(1)} projection.`;
   const bar=pr>0?`<div class="tbar ${col}"><i style="width:${Math.max(0,Math.min(100,pts/pr*100)).toFixed(0)}%"></i><u style="left:${Math.min(100,played*100).toFixed(0)}%"></u></div><div class="tbl"><b class="num">${pts.toFixed(1)}</b><span>of his ${pr.toFixed(1)} projection</span></div>`:'';
   // last play this player was part of, with the points it was worth
   let last=''; const sm=S.summaries[g.id];
