@@ -1093,6 +1093,9 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
 .tbar i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:#fff;transition:width .4s}.tbar.up i{background:var(--mine,#4CDE7A)}.tbar.dn i{background:var(--opp,#FF8A7A)}
 .tbar u{position:absolute;top:-4px;width:2px;height:16px;margin-left:-1px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px rgba(10,14,24,.9)}
 .tbl{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.tbl b{font-size:26px;font-weight:800;font-family:var(--f-round);color:#fff}.tbl span{color:var(--mute);font-size:13.5px}
+.seg3 button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.seg3 button span,.seg3 button.on span{margin:0;font-size:11.5px;font-weight:700;min-width:20px;height:20px;line-height:20px;border-radius:10px;padding:0 6px;box-sizing:border-box;text-align:center;background:rgba(255,255,255,.14);color:rgba(255,255,255,.8)}
+.seg3 button.on span{background:#fff;color:#12285e}
 </style>
 </head>
 <body>
@@ -1128,7 +1131,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-201945'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-202047'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
