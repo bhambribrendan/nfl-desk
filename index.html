@@ -1128,7 +1128,7 @@ img.o-opp{box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
    NFL Sunday Desk — single-file live dashboard
    Data: ESPN public scoreboard/summary JSON + Sleeper public API.
    ===================================================================== */
-const BUILD = '20261206-193208'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
+const BUILD = '20261206-193255'; // bumped on every push (see spec: "Deploying"); the page reloads itself when the live copy has a newer BUILD
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const SLP  = 'https://api.sleeper.app/v1';
 const SLPX = 'https://api.sleeper.com';
@@ -1143,6 +1143,14 @@ function fmtNow(){ const c={ppr:0,half:0,std:0};
   for(const l of S.sleeper?.leagues||[]){ const r=+(l.scoring_settings?.rec??1); c[r>=1?'ppr':r>0?'half':'std']++; }
   const top=Math.max(c.ppr,c.half,c.std), w=Object.keys(c).filter(k=>c[k]===top), f=FMTS[top&&w.length===1?w[0]:'ppr']; SCORING.rec=f.rec; return f; }
 const fk=()=>fmtNow().k;
+// points for a stat row: on the Fantasy tab, a Sleeper league's own full scoring settings; otherwise the app-wide format
+function selLeague(){ return S.view==='fantasy'?S.sleeper?.data?.[S.sleeper.league]?.league||null:null; }
+function ptsFor(st){ if(!st) return 0; const lg=selLeague(), sc=lg?.scoring_settings; if(lg&&!lg.espn&&sc&&('rush_yd' in sc||'rec_yd' in sc||'pass_yd' in sc)) return statPts(lg,st); return +st[fk()]||0; }
+function projFor(id){ const lg=selLeague(); return lg?projOf(id,lg):S.sleeper.projById?.[id]?.stats?.[fk()]; }
+function leagueKinds(){ // selected league only: my starters and my opponent's starters there
+  const sl=S.sleeper, lk={}, d=sl.data[sl.league]; if(d&&sl.user){ const my=d.rosters.find(r=>r.owner_id===sl.user.user_id||(r.co_owners||[]).includes(sl.user.user_id)), mm=my&&d.matchups.find(m=>m.roster_id===my.roster_id), om=mm&&d.matchups.find(m=>m.matchup_id===mm.matchup_id&&m.roster_id!==my.roster_id);
+    (om?.starters||[]).forEach(id=>{ if(id!=='0') lk[id]='opp'; }); (mm?.starters||[]).forEach(id=>{ if(id!=='0') lk[id]='me'; }); }
+  return lk; }
 const TEAMMAP = {WAS:'WSH'};           // Sleeper -> ESPN
 const $ = s=>document.querySelector(s);
 // Patch a container's children in place (keeps scroll, focus, running transitions); falls back to innerHTML.
@@ -1819,18 +1827,17 @@ function renderFantasy(){
   h+=`<div class="sect lbh">Top scorers this week</div>
   <div class="lb-ctl"><div class="lbpos">${['FLEX','QB','RB','WR','TE','K','DEF'].map(p=>`<button class="tbtn ghost ${S.lbSel.has(p)?'on':''}" data-p="${p}">${p}</button>`).join('')}</div><input id="lbq" placeholder="Search player or team" value="${esc(S.lbQ)}"></div>`;
   const cols=[['pts_ppr',fmtNow().l],['proj','Proj'],['snap','Snap%'],['rec_tgt','Tgt'],['rec_rz_tgt','RZ tgt'],['rush_att','Car'],['rush_rec_yd','Ru+Re yd'],['anytime_tds','TD']];
-  const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:st[fk()]||0,proj:sl.projById?.[r.player_id]?.stats?.[fk()],snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
+  const rows=(sl.stats||[]).filter(r=>r.player&&(!S.lbSel.size||[...S.lbSel].some(sel=>posMatch(sel,r.player.position)))).map(r=>{const st=r.stats||{};return {id:r.player_id,name:pname(r.player_id),pos:r.player.position,team:r.team,opp:r.opponent,pts_ppr:ptsFor(st),proj:projFor(r.player_id),snap:st.off_snp&&st.tm_off_snp?Math.round(st.off_snp/st.tm_off_snp*100):(st.def_snp&&st.tm_def_snp?Math.round(st.def_snp/st.tm_def_snp*100):null),rec_tgt:st.rec_tgt,rec_rz_tgt:st.rec_rz_tgt,rush_att:st.rush_att,rush_rec_yd:st.rush_rec_yd,anytime_tds:st.anytime_tds||(st.pass_td?st.pass_td:0),line:statLine(r.player.position,st)}})
     .filter(r=>!S.lbQ||(r.name+' '+r.team).toLowerCase().includes(S.lbQ.toLowerCase()));
   const dir=S.lbAsc?-1:1; rows.sort((a,b)=>dir*((b[S.lbSort]??-1)-(a[S.lbSort]??-1)));
-  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=ownKind(r.id);return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
+  const lbk=leagueKinds();
+  h+=`<div class="lbwrap" style="${S.lbMaxH?'max-height:'+S.lbMaxH:''}"><table class="lb"><thead><tr><th>Player</th>${cols.map(([k,l])=>`<th data-s="${k}" class="${S.lbSort===k?'on':''}">${l}${S.lbSort===k?(S.lbAsc?' ▴':' ▾'):''}</th>`).join('')}<th style="text-align:left">Line</th></tr></thead><tbody>${rows.slice(0,S.lbLimit||50).map((r,i)=>{const k=lbk[r.id]||'';return `<tr data-prof="${r.id}"><td class="lbn"><div class="lbi"><span class="rk">${i+1}</span><img loading="lazy" decoding="async" class="${oImg(k)}" src="${thumb(r.id,r.pos)}" alt="" ${IMGERR}><b class="fn ${oNm(k)}">${esc(r.name)}</b><b class="sn ${oNm(k)}">${esc(r.pos==='DEF'?r.name.split(' ').pop():r.name.split(' ').slice(1).join(' ')||r.name)}</b><span class="ps">${r.pos}</span></div></td><td class="fp num">${r.pts_ppr.toFixed(1)}</td><td class="num">${r.proj!=null?r.proj.toFixed(1):'–'}</td><td class="num">${r.snap!=null?r.snap+'%':'–'}</td><td class="num">${r.rec_tgt??'–'}</td><td class="num">${r.rec_rz_tgt??'–'}</td><td class="num">${r.rush_att??'–'}</td><td class="num">${r.rush_rec_yd??'–'}</td><td class="num">${r.anytime_tds||'–'}</td><td class="stat" style="text-align:left">${esc(r.line)}</td></tr>`}).join('')}</tbody></table>${rows.length>(S.lbLimit||50)?`<button class="lbmore" id="lbmore">Show ${Math.min(50,rows.length-(S.lbLimit||50))} more</button>`:''}</div>`;
   if(!none) h+=`<div class="sect">Sleeper account</div>`+setting+espnSettingsHTML()+`<button class="tbtn fclear" id="fclear">Clear fantasy leagues</button>`;
   put($('#v-fantasy'),h); wireFantasy(); prefetchMatchupNews();
 }
 function injuryNews(){
   const sl=S.sleeper, flat=S.ctx.injFlat||{}; if(!sl.mine) return '';
-  // only the selected league's matchup: my starters and my opponent's starters there
-  const lk={}, d=sl.data[sl.league]; if(d&&sl.user){ const my=d.rosters.find(r=>r.owner_id===sl.user.user_id||(r.co_owners||[]).includes(sl.user.user_id)), mm=my&&d.matchups.find(m=>m.roster_id===my.roster_id), om=mm&&d.matchups.find(m=>m.matchup_id===mm.matchup_id&&m.roster_id!==my.roster_id);
-    (om?.starters||[]).forEach(id=>{ if(id!=='0') lk[id]='opp'; }); (mm?.starters||[]).forEach(id=>{ if(id!=='0') lk[id]='me'; }); }
+  const lk=leagueKinds();
   const kind=id=>lk[id]||'';
   const rows=[]; const ids=Object.keys(lk);
   for(const id of ids){ const p=sl.players[id]; if(!p||p.pos==='DEF') continue; const r=Object.values(flat).find(x=>normName(x.name)===normName(p.name)&&x.status&&x.status!=='Active'); if(r) rows.push({id,p,r,k:kind(id)}); }
@@ -1940,7 +1947,7 @@ function todayHTML(id){
   const tdw=v=>v?` and ${v===1?'a touchdown':numw(v)+' touchdowns'}`:'';
   const rush=n('rush_att')?`${pl(n('rush_att'),'carry','carries')} for ${pl(n('rush_yd'),'yard')}${tdw(n('rush_td'))}`:'';
   const rec=n('rec')||n('rec_tgt')?`${pl(n('rec'),'catch','catches')} for ${pl(n('rec_yd'),'yard')}${tdw(n('rec_td'))}${n('rec_tgt')>n('rec')?` on ${pl(n('rec_tgt'),'target')}`:''}`:'';
-  const L=lastNm(p.name), pts=n(fk()), pr=sl.projById?.[id]?.stats?.[fk()], played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
+  const L=lastNm(p.name), pts=ptsFor(st), pr=projFor(id), played=1-fracLeft(p.team), d=pr!=null?pts-pr*played:0;
   const tds=n('rush_td')+n('rec_td'), yds=n('rush_yd')+n('rec_yd'), both=(a,b)=>a&&b?`${a}, plus ${b}`:a||b;
   let s1='';
   if(p.pos==='QB'){ const att=n('pass_att'), ypa=att?n('pass_yd')/att:0, to=n('pass_int')+n('fum_lost');
