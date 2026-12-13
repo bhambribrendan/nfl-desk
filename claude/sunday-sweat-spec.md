@@ -9,6 +9,8 @@ Single-file page at `sweat/index.html`, served at `/nfl-desk/sweat/`. Separate f
 - Polls ESPN from the browser every 15 s: `scoreboard?seasontype=<st>&week=<wk>` each cycle, plus `summary?event=<id>` for in-progress games that have player legs (skipped when that game's clock/score/last play hasn't moved, but never staler than ~30 s). Paused while the tab is hidden.
 - Grades each unique leg from the feed (yards, TDs incl. scoring plays, moneyline, spread, totals), then each bet. Tapping a leg opens a sheet to override (Auto / Hit / Dead / Void).
 - Views: Bets (ladder module for 3+ singles on one player's stat), Games, Players, Sweat (one leg away, red zone, live legs, feed), Grid (bets × games).
+- Looks (Dec 13 2026): six switchable skins — Broadcast (default), Neon, Jumbotron, Paper Ticket, Clean, Terminal — picked in the ≡ menu or by tapping the logo; saved per device in `sweat.look`. Each is a `[data-look=…]` block of CSS variables plus overrides at the end of the stylesheet; the five alternates also set `data-wide` (smaller sizes for normal-width fonts) and `data-flat` (no slanted clip-paths). Fonts for a look load only when it is first selected.
+- Removed Dec 13 2026 at Brendan's request: the bottom scores ticker and the refresh progress bar. Don't bring them back.
 - Alerts: full-screen takeover on hit / bust / cash, toasts for scores and red zone, WebAudio sounds after the ♪ button is tapped.
 - Deploy: stamp `const BUILD='<UTC timestamp>'` in `sweat/index.html` and push to `main`. Open copies check every 90 s and reload into the new build.
 
