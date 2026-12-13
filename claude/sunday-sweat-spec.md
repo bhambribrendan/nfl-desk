@@ -2,8 +2,8 @@
 
 Single-file page at `sweat/index.html`, served at `/nfl-desk/sweat/`. Separate from Sunday Desk: nothing links to it and it shares no code or storage keys with `index.html`.
 
-## Privacy rule (do not break)
-**No bets, stakes, payouts or slip codes are ever committed to this repo.** The page is only an engine. A slip is loaded by pasting a private code (generated in chat from the sportsbook screen recording) into the page; it is stored in that browser's `localStorage` (`sweat.*`) and nowhere else. The page carries `noindex`.
+## Where the bets live (changed Dec 13 2026)
+Brendan first wanted no bets in this public repo, so slips loaded from a pasted private code. Later the same day he chose convenience over privacy, knowing the bets become readable by anyone with the link or the repo: **the current slip is now built into `sweat/index.html` as `const BAKED = {…}`** and shows with no code. To change slates, replace `BAKED` (new `id`); a new built-in slip takes over once on each device. Pasting a `SWEAT…` code (menu → Load a different slip) still works and stays on that device only. Don't put a slip anywhere else in the repo. The page carries `noindex`.
 
 ## How it works
 - Polls ESPN from the browser every 15 s: `scoreboard?seasontype=<st>&week=<wk>` each cycle, plus `summary?event=<id>` for in-progress games that have player legs (skipped when that game's clock/score/last play hasn't moved, but never staler than ~30 s). Paused while the tab is hidden.
