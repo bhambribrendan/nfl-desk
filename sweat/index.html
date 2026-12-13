@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@400;500;600;700;800&family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
+<script>window.onerror=function(m,s,l,c){try{var d=document.getElementById('view')||document.body;var p=document.createElement('pre');p.style.cssText='white-space:pre-wrap;color:#ff9aa8;font:13px ui-monospace,Menlo,monospace;padding:14px';p.textContent='Sunday Sweat hit an error. Screenshot this for Claude:\n'+m+' (line '+l+':'+c+')';d.appendChild(p)}catch(e){}};</script>
 <style>
 :root{--bg:#05070f;--p1:#0b1226;--p2:#121c38;--p3:#1b294d;--ln:rgba(255,255,255,.09);--ln2:rgba(255,255,255,.16);
 --ink:#f3f6ff;--dim:#97a4c8;--mut:#5d6a92;--gold:#ffd21f;--red:#ff2b45;--hit:#22e28f;--dead:#ff5468;--blue:#2e7dff;--amb:#ffab1a;
@@ -310,7 +311,7 @@ table.grid{border-collapse:collapse;width:100%;font:800 11px var(--ui)}
 
 <script>
 'use strict';
-const BUILD='20261213-182236';
+const BUILD='20261213-183228';
 const ESPN='https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const POLL_MS=15000, LS='sweat.';
 // team: [tile bg, tile text, stripe, nickname]
@@ -765,7 +766,7 @@ function toggleSound(){ S.sound=!S.sound; lsSet('sound',S.sound); $('#snd').clas
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(Date.now()-S.lastOk>POLL_MS*.6) tick(true); checkVersion(); wake(); } });
 
 /* ================= boot ================= */
-async function checkVersion(){ if(BUILD==='dev') return; try{ const r=await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}); const m=(await r.text()).match(/const BUILD='20261213-182236']+)'/); if(m&&m[1]!==BUILD&&!$('#sheet').classList.contains('show')) location.replace(location.pathname+'?v='+m[1]+location.hash); }catch(e){} }
+async function checkVersion(){ if(BUILD==='dev') return; try{ const r=await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}); const m=(await r.text()).match(/BUILD\s*=\s*'(\d{8}-\d{6})'/); if(m&&m[1]!==BUILD&&!$('#sheet').classList.contains('show')) location.replace(location.pathname+'?v='+m[1]+location.hash); }catch(e){} }
 (function boot(){
   if(location.search) history.replaceState(null,'',location.pathname+location.hash);
   S.tab=lsGet('tab','bets'); S.sort=lsGet('sort','sweat'); S.wake=lsGet('wake',false); document.addEventListener('click',wake,{once:true}); S.sound=false; // sound needs a tap each visit (browser rule)
